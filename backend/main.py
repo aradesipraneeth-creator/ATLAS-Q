@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -25,12 +26,23 @@ from backend.routes.reports import router as reports_router
 from backend.routes.cyclones import router as cyclones_router
 from backend.routes.disaster import router as disaster_router
 from backend.routes.intelligence import router as intelligence_router
+from backend.routes.automation import router as automation_router
+from backend.services.automation_service import start_background_watcher, stop_background_watcher
 from backend.data.demo_data import get_current_iso, DEMO_DISCLAIMER
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_background_watcher()
+    try:
+        yield
+    finally:
+        await stop_background_watcher()
 
 app = FastAPI(
     title="ATLAS-Q National Atmospheric Intelligence & Predictive Disaster Simulation",
     description="AI-powered atmospheric forecasting (LNN + GNN), hydrological flood simulation, and quantum-inspired disaster decision support.",
-    version="3.0.0-research"
+    version="3.0.0-research",
+    lifespan=lifespan,
 )
 
 # CORS configuration
@@ -57,6 +69,7 @@ app.include_router(reports_router)
 app.include_router(cyclones_router)
 app.include_router(disaster_router)
 app.include_router(intelligence_router)
+app.include_router(automation_router)
 
 @app.get("/api/health", tags=["Health"])
 def health_check():

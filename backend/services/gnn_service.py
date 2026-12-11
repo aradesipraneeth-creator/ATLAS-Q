@@ -6,9 +6,24 @@ justified spatial adjacency and upstream-to-downstream hydrological edges.
 
 from __future__ import annotations
 import math
+from pathlib import Path
 from typing import Dict, List, Any
 from datetime import datetime, timezone
 from backend.services.ap_pilot_data import AP_DISTRICTS, AP_RIVER_EDGES
+
+ONNX_MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "st_gat_v1.onnx"
+
+
+def get_gnn_runtime_backend() -> str:
+    """Returns 'onnxruntime' if .onnx weights and onnxruntime are available, else 'pure_python_st_gat'."""
+    if ONNX_MODEL_PATH.exists():
+        try:
+            import onnxruntime as ort  # type: ignore
+            _ = ort.InferenceSession(str(ONNX_MODEL_PATH), providers=["CPUExecutionProvider"])
+            return "onnxruntime"
+        except Exception:
+            pass
+    return "pure_python_st_gat"
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     R = 6371.0

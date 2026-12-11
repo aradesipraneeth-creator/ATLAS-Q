@@ -14,6 +14,7 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field
 
 from backend.services.cyclone_service import get_active_cyclones
 from backend.services.disaster_service import (
@@ -31,6 +32,31 @@ GUIDELINE_DISCLAIMER = (
 )
 
 LLM_TIMEOUT_SEC = 1.5
+
+
+class AgentPlan(BaseModel):
+    question: str
+    region: str
+    selected_tools: List[str]
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class ToolCallRecord(BaseModel):
+    step: int
+    tool_name: str
+    model_id: str
+    latency_ms: float
+    provenance: str
+    summary: str
+
+
+class ValidatedBrief(BaseModel):
+    answer: str
+    verified_numbers: List[str]
+    unverified_numbers: List[str]
+    guardrail_passed: bool
+    provenance_badges: List[str]
+    authority_notice: str = GUIDELINE_DISCLAIMER
 
 
 def _decompose_intent(question: str) -> List[str]:

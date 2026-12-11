@@ -175,3 +175,15 @@ export async function askDisasterCopilot(question, region = "andhra_pradesh", ra
   });
   return handleResponse(res);
 }
+
+export async function fetchAutomationStatus() {
+  const res = await fetch(`${API_BASE}/automation/status`);
+  return handleResponse(res);
+}
+
+export async function triggerAutonomousScan(rainfallMultiplier = 1.0) {
+  const res = await fetch(`${API_BASE}/automation/trigger-scan?rainfall_multiplier=${rainfallMultiplier}`, {
+    method: 'POST',
+  });
+  return handleResponse(res);
+}

@@ -19,7 +19,9 @@ import {
   runDisasterOptimization, 
   fetchFloodSimulation, 
   askDisasterCopilot,
-  getReportCapXmlUrl
+  getReportCapXmlUrl,
+  fetchAutomationStatus,
+  triggerAutonomousScan
 } from '../services/api';
 
 const COPILOT_PRESETS = [
@@ -50,11 +52,26 @@ export default function DisasterManagementPage({ regionMode = 'andhra_pradesh' }
   const [askingCopilot, setAskingCopilot] = useState(false);
   const [stressTesting, setStressTesting] = useState(false);
   const [traceExpanded, setTraceExpanded] = useState(true);
+  const [watcherStatus, setWatcherStatus] = useState(null);
+  const [scanningWatcher, setScanningWatcher] = useState(false);
 
   useEffect(() => {
     fetchDisasterImpact().then(res => setImpactData(res.impact)).catch(() => {});
     fetchFloodSimulation(rainMult, surgeM).then(res => setFloodData(res.flood)).catch(() => {});
+    fetchAutomationStatus().then(res => setWatcherStatus(res.watcher)).catch(() => {});
   }, []);
+
+  const handleTriggerAutonomousScan = async () => {
+    try {
+      setScanningWatcher(true);
+      const res = await triggerAutonomousScan(rainMult);
+      if (res.watcher_status) {
+        setWatcherStatus(res.watcher_status);
+      }
+    } finally {
+      setScanningWatcher(false);
+    }
+  };
 
   const handleRunFlood = async () => {
     try {
@@ -362,6 +379,27 @@ export default function DisasterManagementPage({ regionMode = 'andhra_pradesh' }
             >
               {(askingCopilot || stressTesting) ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               <span>Ask Copilot</span>
+            </button>
+          </div>
+
+          {/* Autonomous Sentinel & Agent Trace Status Bar */}
+          <div className="glass-panel rounded-2xl p-4 border border-white/70 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center space-x-3">
+              <span className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold ${watcherStatus?.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200'}`}>
+                <span className={`w-2 h-2 rounded-full ${watcherStatus?.active ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                <span>AUTONOMOUS SENTINEL: {watcherStatus?.active ? 'ACTIVE' : 'STANDBY'}</span>
+              </span>
+              <span className="text-xs font-mono text-[#735E60]">
+                Scans: {watcherStatus?.scan_count ?? 0} | Drafts: {watcherStatus?.alert_drafts_count ?? 0}
+              </span>
+            </div>
+            <button
+              onClick={handleTriggerAutonomousScan}
+              disabled={scanningWatcher}
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-[#28191D] hover:bg-[#3d282e] text-white text-xs font-mono font-bold transition"
+            >
+              {scanningWatcher ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+              <span>Trigger Autonomous Scan</span>
             </button>
           </div>
 

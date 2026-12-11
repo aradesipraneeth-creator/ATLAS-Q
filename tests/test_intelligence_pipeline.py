@@ -1,14 +1,18 @@
 """
-Automated verification tests for ATLAS-Q LNN, GNN, Flood, Copilot, Evaluation, and AP Pilot services.
+Automated verification tests for ATLAS-Q LNN, GNN, Flood, Agentic Copilot, Telemetry, CAP-XML, Evaluation, and AP Pilot services.
 """
 
 import unittest
+import xml.etree.ElementTree as ET
 from backend.services.ap_pilot_data import AP_DISTRICTS, AP_RIVER_EDGES, REGION_COVERAGE_METADATA
 from backend.services.lnn_service import run_lnn_temporal_forecast
 from backend.services.gnn_service import run_gnn_spatial_inference
 from backend.services.flood_service import simulate_ap_flood_progression, scs_runoff_depth_mm
 from backend.services.copilot_service import query_disaster_copilot
 from backend.services.evaluation_service import get_model_evaluation_report
+from backend.services.weather_feed_service import fetch_live_telemetry_bundle_sync
+from backend.routes.reports import export_ndma_cap_xml
+
 
 class TestAtlasQIntelligencePipeline(unittest.TestCase):
     def test_region_modes_and_ap_pilot(self):
@@ -49,6 +53,43 @@ class TestAtlasQIntelligencePipeline(unittest.TestCase):
         res = get_model_evaluation_report()
         self.assertEqual(res["evaluation_status"], "PROTOTYPE_HISTORICAL_REPLAY_BENCHMARK")
         self.assertEqual(len(res["lightning_evaluation"]["windows"]), 3)
+
+    def test_agentic_copilot_trace_and_validation(self):
+        res = query_disaster_copilot(
+            "Assess Konaseema cyclone landfall impact and optimal shelter dispatch",
+            region="andhra_pradesh",
+            rainfall_multiplier=1.6,
+            storm_surge_m=2.2,
+        )
+        self.assertIn("plan", res)
+        self.assertIn("agent_trace", res)
+        self.assertEqual(len(res["agent_trace"]), 5)
+        tools = [s["tool"] for s in res["agent_trace"]]
+        self.assertEqual(
+            tools,
+            ["CfC LNN", "ST-GAT River Graph", "SCS-CN Flood", "QSA Optimizer", "Provenance Guardrail"],
+        )
+        self.assertTrue(res["validation"]["grounded_in_tool_outputs"])
+        self.assertTrue(res["validation"]["human_authority_deferral"])
+
+    def test_ndma_cap_xml_endpoint(self):
+        resp = export_ndma_cap_xml(district="Konaseema")
+        self.assertEqual(resp.media_type, "application/xml")
+        root = ET.fromstring(resp.body.decode("utf-8"))
+        ns = {"cap": "urn:oasis:names:tc:emergency:cap:1.2"}
+        self.assertEqual(root.find("cap:status", ns).text, "Test")
+        self.assertEqual(
+            root.find("cap:note", ns).text,
+            "ATLAS-Q Decision Support Prototype - Defer to IMD/NDMA",
+        )
+        headline = root.find("cap:info/cap:headline", ns).text
+        self.assertIn("Konaseema", headline)
+
+    def test_open_source_telemetry_fallback(self):
+        bundle = fetch_live_telemetry_bundle_sync()
+        self.assertIn(bundle["provenance"], ("REAL", "SIMULATED"))
+        self.assertEqual(bundle["open_meteo"]["station_count"], 16)
+
 
 if __name__ == "__main__":
     unittest.main()

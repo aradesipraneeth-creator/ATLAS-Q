@@ -12,6 +12,7 @@ from backend.services.gnn_service import run_gnn_spatial_inference
 from backend.services.flood_service import simulate_ap_flood_progression
 from backend.services.evaluation_service import get_model_evaluation_report
 from backend.services.copilot_service import query_disaster_copilot
+from backend.services.weather_feed_service import fetch_live_telemetry_bundle
 
 router = APIRouter(prefix="/api/intelligence", tags=["AI & Simulation"])
 
@@ -66,6 +67,15 @@ def get_evaluation():
     return {
         "status": "ok",
         "evaluation": get_model_evaluation_report()
+    }
+
+@router.get("/telemetry")
+async def get_live_telemetry():
+    """Fetches live Open-Meteo Forecast/Marine + RainViewer radar metadata with 0.5s fallback."""
+    bundle = await fetch_live_telemetry_bundle()
+    return {
+        "status": "ok",
+        "telemetry": bundle
     }
 
 @router.post("/copilot")

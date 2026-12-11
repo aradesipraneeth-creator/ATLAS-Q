@@ -96,6 +96,15 @@ export function getReportHtmlUrl(scenario = "kalbaishakhi") {
   return `${API_BASE}/reports/html?scenario=${encodeURIComponent(scenario)}`;
 }
 
+export function getReportCapXmlUrl(district = "Konaseema") {
+  return `${API_BASE}/reports/cap-xml?district=${encodeURIComponent(district)}`;
+}
+
+export async function fetchLiveTelemetry() {
+  const res = await fetch(`${API_BASE}/intelligence/telemetry`);
+  return handleResponse(res);
+}
+
 export async function fetchActiveCyclones() {
   const res = await fetch(`${API_BASE}/cyclones/active`);
   return handleResponse(res);

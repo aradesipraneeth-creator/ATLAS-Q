@@ -10,7 +10,7 @@ import {
   Download,
   Sparkles
 } from 'lucide-react';
-import { getReportCsvUrl, getReportHtmlUrl } from '../services/api';
+import { getReportCsvUrl, getReportHtmlUrl, getReportCapXmlUrl } from '../services/api';
 
 export default function Header({
   activeTab,
@@ -158,6 +158,16 @@ export default function Header({
             >
               <FileText className="w-3.5 h-3.5 text-[#A51F52]" />
               <span>Report</span>
+            </a>
+
+            <a
+              href={getReportCapXmlUrl('Konaseema')}
+              download
+              className="flex items-center space-x-1 px-3 py-1.5 rounded-full bg-white border border-[#EBDCD8] hover:bg-[#FFF3F0] text-[#735E60] hover:text-[#28191D] text-xs font-mono transition"
+              title="Export NDMA CAP-XML v1.2 Alert"
+            >
+              <Download className="w-3.5 h-3.5 text-[#A51F52]" />
+              <span>CAP-XML</span>
             </a>
 
             {onReplayIntro && (

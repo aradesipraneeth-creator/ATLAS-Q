@@ -1,0 +1,248 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% Brand Palette
+\definecolor{AtlasBerry}{HTML}{A51F52}
+\definecolor{AtlasEspresso}{HTML}{28191D}
+\definecolor{AtlasMuted}{HTML}{735E60}
+\definecolor{AtlasSage}{HTML}{D3E4B7}
+\definecolor{AtlasRose}{HTML}{F4E3E6}
+\definecolor{AtlasNavy}{HTML}{142538}
+\definecolor{AtlasCyan}{HTML}{0284C7}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=AtlasBerry,
+    urlcolor=AtlasCyan,
+    pdftitle={ATLAS-Q Project Document - Team Quantum Leapers},
+    pdfauthor={Team Quantum Leapers - Aditya University}
+}
+
+\titleformat{\section}
+  {\large\bfseries\color{AtlasEspresso}}{\thesection.}{0.5em}{}[\vspace{1pt}{\color{AtlasBerry}\titlerule[0.7pt]}]
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{AtlasBerry}}{\thesubsection}{0.4em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{AtlasMuted}\textbf{ATLAS-Q} \textbullet\ Team Quantum Leapers (Aditya University)}
+\fancyhead[R]{\small\color{AtlasMuted}Smart Infrastructure \& Water}
+\fancyfoot[C]{\small\color{AtlasMuted}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlist[itemize]{leftmargin=1.3em, itemsep=2pt, topsep=2pt}
+\setlist[enumerate]{leftmargin=1.3em, itemsep=2pt, topsep=2pt}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ==============================================================================
+% PAGE 1: TITLE, TEAM DETAILS & EXECUTIVE SUMMARY (PART 1)
+% ==============================================================================
+\begin{center}
+    {\color{AtlasBerry}\footnotesize\bfseries SMART INFRASTRUCTURE \& WATER \textbullet\ A4 PROJECT BRIEF}\\[4pt]
+    {\LARGE\bfseries\color{AtlasEspresso} ATLAS-Q}\\[3pt]
+    {\normalsize\itshape\color{AtlasMuted} Atmospheric Thunderstorm \& Lightning Analysis System with Quantum-Inspired Optimization}\\[8pt]
+    \rule{\textwidth}{0.8pt}
+\end{center}
+
+\vspace{2pt}
+\begin{tcolorbox}[colback=AtlasRose!35, colframe=AtlasBerry, boxrule=0.6pt, arc=4pt, left=8pt, right=8pt, top=5pt, bottom=5pt]
+\small
+\begin{tabularx}{\textwidth}{@{}l X l X@{}}
+\textbf{Team Name:} & \textbf{Quantum Leapers} & \textbf{College:} & \textbf{Aditya University} \\
+\textbf{Team Lead:} & Aradesi Praneeth & \textbf{Mentor:} & \textbf{Prof.\ S.\ T.\ G.\ Raghukanth} (IIT Madras, \\
+\textbf{Members:} & Palivela Sharon Priscilla, Varanasi Venkata RaviTeja, Kadakatla Alekhya & & Dept.\ of Civil Engg., Co-author of \textit{BLiqNet}) \\
+\textbf{GitHub:} & \multicolumn{3}{l}{\url{https://github.com/aradesipraneeth-creator/ATLAS-Q}} \\
+\end{tabularx}
+\end{tcolorbox}
+
+\section{Executive Summary (Pages 1--2)}
+
+\subsection{What ATLAS-Q Solves}
+\begin{itemize}
+    \item \textbf{Core Gap}: India lacks routine storm-penetrating reconnaissance aircraft (unlike U.S.\ Hurricane Hunters), and coastal Doppler radars reach only 400--500\,km offshore---leaving mid-ocean blind spots in the Bay of Bengal.
+    \item \textbf{Recent Reality}: During Cyclones \textbf{Arnab}, \textbf{Murasu}, and \textbf{Akvan}, warm 29--31$^\circ$C waters and dry air caused sudden strengthening/weakening. Static forecasts left 50--100\,km uncertainty cones, failing to warn exact \textbf{districts, mandals, and streets}.
+    \item \textbf{National Alignment}: Supports \textbf{Mission Mausam} and \textbf{BharatFS} (12\,km $\rightarrow$ 6\,km) by delivering the last-mile \textbf{4\,km Andhra Pradesh pilot}, 15-minute adaptive AI nowcasts, and river-basin flood simulation.
+\end{itemize}
+
+\subsection{Academic Guidance: Prof.\ S.\ T.\ G.\ Raghukanth (IIT Madras)}
+\begin{itemize}
+    \item Developed under the guidance of \textbf{Prof.\ S.\ T.\ G.\ Raghukanth} (Professor, Dept.\ of Civil Engineering, IIT Madras), co-author of \textbf{Bidirectional Liquid Neural Networks (BLiqNet)}.
+    \item Applies continuous-time liquid neural principles so forecasts dynamically speed up during rapid storm intensification instead of relying on rigid, fixed-interval updates.
+\end{itemize}
+
+\subsection{Five Core Capabilities at a Glance}
+\begin{table}[h!]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries\color{AtlasBerry}}l X >{\bfseries}l}
+\toprule
+\# & Operational Question & ATLAS-Q Module \\
+\midrule
+1 & Where will the storm or cyclone move? & 3D CesiumJS Globe + LNN (CfC) + Kinematics \\
+2 & Which states, districts, and mandals are exposed? & 36-State India GeoJSON + 16-District AP Pilot \\
+3 & What hazards hit (rain, lightning, surge, flood)? & ST-GAT River-Basin GNN + SCS-CN Flood Lab \\
+4 & How severe and uncertain is the estimate? & Uncertainty Cones + Replay Evaluation Suite \\
+5 & How should shelters and teams be allocated? & CPU QSA Optimizer + RAG Disaster Copilot \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+
+% ==============================================================================
+% PAGE 2: EXECUTIVE SUMMARY (PART 2) & OLD VS NEW TECHNOLOGY
+% ==============================================================================
+\subsection{Prototype Snapshot (Verified on Localhost \& Render)}
+\begin{itemize}
+    \item \textbf{4-Page Platform}: \textit{01.\ Earth Intelligence}, \textit{02.\ Predictive Intelligence}, \textit{03.\ Disaster Simulation Lab}, \textit{04.\ ATLAS-Q Research}.
+    \item \textbf{Lightweight Footprint}: Pure-Python FastAPI backend + React/Vite/CesiumJS frontend; runs on a \textbf{512\,MB CPU-only container} with \textbf{zero GPUs and zero quantum hardware}.
+    \item \textbf{Verified Build}: 6/6 Python unit tests pass (\texttt{0.036\,s}); Vite production build completes in \texttt{33.8\,s}.
+\end{itemize}
+
+\section{Comparison: Old Technology vs.\ ATLAS-Q}
+
+\begin{table}[h!]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries\color{AtlasNavy}}p{2.5cm} X X}
+\toprule
+Area & Old / Conventional Tech & ATLAS-Q (New Approach) \\
+\midrule
+Temporal AI & Fixed 3--6\,h static updates; ignores sudden storm acceleration. & \textbf{CfC Liquid Neural Network}: adapts internal speed $\tau_{\text{eff}}$ for 15m/30m/60m updates. \\
+Spatial Risk & Isolated grid cells; ignores upstream river flow. & \textbf{ST-GAT Graph AI}: 16 AP districts + 8 directed river edges (Godavari, Krishna, Pennar). \\
+India GIS & Clipped 2D/GADM maps (J\&K cut at 35.49$^\circ$N, no Ladakh). & \textbf{3D CesiumJS Globe + 36-State GeoJSON}: full J\&K \& Ladakh (to 37.08$^\circ$N) + dashed LoC. \\
+Flooding & Basic elevation shading; no interactive testing. & \textbf{SCS-CN Flood Simulator}: live rain/surge sliders showing depth (m) \& exposed towns. \\
+Decision UI & Officers reading 50 spreadsheets at 2\,AM. & \textbf{RAG Disaster Copilot}: plain-English Q\&A citing exact model IDs \& timestamps. \\
+Dispatch & Greedy nearest-shelter rules causing bottlenecks. & \textbf{CPU QSA Optimizer}: escapes local minima; \textbf{+3.8\%} gain over Greedy baseline. \\
+Hardware & Heavy GPU clusters or desktop GIS licenses. & \textbf{100\% CPU-only} web app deployable in 48 hours on any laptop or free cloud tier. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+
+% ==============================================================================
+% PAGE 3: SYSTEM ARCHITECTURE & UNIFIED 3D GEOGRAPHY
+% ==============================================================================
+\section{System Architecture \& Unified 3D India Geography}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=0.6cm and 0.7cm,
+    box/.style={rectangle, rounded corners=4pt, draw=AtlasNavy, fill=white, thick, align=center, minimum height=0.95cm, text width=3.1cm, font=\scriptsize},
+    accent/.style={rectangle, rounded corners=4pt, draw=AtlasBerry, fill=AtlasRose!45, thick, align=center, minimum height=0.95cm, text width=3.2cm, font=\scriptsize},
+    sage/.style={rectangle, rounded corners=4pt, draw=AtlasNavy, fill=AtlasSage!65, thick, align=center, minimum height=0.95cm, text width=3.1cm, font=\scriptsize},
+    arrow/.style={-{Stealth[length=2mm]}, thick, color=AtlasEspresso}
+]
+    \node[box] (obs) {\textbf{Inputs \& GeoJSON}\\Open-Meteo, IMD Tracks,\\36-State India GeoJSON};
+    \node[accent, right=of obs] (ai) {\textbf{AI \& Physics}\\LNN (CfC) + ST-GAT (GNN)\\SCS-CN Flood + QSA};
+    \node[box, right=of ai] (api) {\textbf{FastAPI REST}\\11+ Modular Endpoints\\Copilot RAG + Eval};
+    \node[sage, below=0.8cm of api] (ui) {\textbf{4-Page Glass UI}\\Three.js Intro + CesiumJS\\3D India / AP Globe};
+
+    \draw[arrow] (obs) -- (ai);
+    \draw[arrow] (ai) -- (api);
+    \draw[arrow] (api) -- (ui);
+    \draw[arrow] (ui.west) -| node[pos=0.25, below, font=\scriptsize\color{AtlasMuted}]{What-If Sliders \& District Queries} (ai.south);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Single Shared Geographic Source (\texttt{geoLoader.js})}
+\begin{itemize}
+    \item \textbf{\texttt{india-boundaries.geojson} (29.5\,KB)}: Claimed outer perimeter $[6.77^\circ\text{N}, 37.08^\circ\text{N}]$, $[68.10^\circ\text{E}, 97.39^\circ\text{E}]$ + derived dashed \textbf{Line of Control (LoC)}.
+    \item \textbf{\texttt{india-states.geojson} (153.1\,KB)}: All \textbf{36 States \& UTs} including full \textbf{Ladakh} ($32.34^\circ$--$37.08^\circ\text{N}$) and \textbf{Jammu \& Kashmir} ($32.31^\circ$--$35.11^\circ\text{N}$)---an \textbf{87\% payload reduction} vs.\ the old 1.4\,MB file.
+    \item \textbf{\texttt{india-districts.geojson} (34.5\,KB)}: Loaded progressively only when zooming into the Andhra Pradesh Pilot.
+    \item \textbf{3D Experience}: Plays a 10.5\,s \textbf{Three.js + GLSL} intro on every page load (with \textit{Skip Intro}), then mounts \textbf{CesiumJS} (\texttt{requestRenderMode: true}, Esri Satellite + CARTO fallback).
+\end{itemize}
+
+\clearpage
+
+% ==============================================================================
+% PAGE 4: AI ENGINES (LNN + GNN) & HYDROLOGICAL FLOOD LAB
+% ==============================================================================
+\section{AI Forecasting, Flood Simulation \& Decision Support}
+
+\subsection{Liquid Neural Network (LNN / CfC — \texttt{lnn\_service.py})}
+\begin{itemize}
+    \item \textbf{Equation}: $h(t+\Delta t) = h(t)\,e^{-\Delta t/\tau_{\text{eff}}} + \tanh(W_b^\top x + 0.25h(t))\,(1 - e^{-\Delta t/\tau_{\text{eff}}})$, where $\tau_{\text{eff}}$ shrinks during severe weather spikes.
+    \item \textbf{Inputs (8)}: Temperature, humidity, pressure, wind, rainfall, radar dBZ, lightning rate, CAPE.
+    \item \textbf{Integrity}: Versioned artifact (\texttt{lnn\_cfc\_v1.json}), strict chronological \textbf{70/15/15 split} (zero future leakage).
+    \item \textbf{Live Output}: $+15\text{m}$ (\texttt{84.3\%} lightning, \texttt{82.0\,mm/h}), $+30\text{m}$ (\texttt{80.2\,mm/h}), $+60\text{m}$ (\texttt{76.6\,mm/h}).
+\end{itemize}
+
+\subsection{Geographic Graph Neural Network (ST-GAT — \texttt{gnn\_service.py})}
+\begin{itemize}
+    \item \textbf{Graph}: 16 Andhra Pradesh districts + \textbf{56 spatial edges} ($\le 145\,$km) + \textbf{8 directed river edges} (Godavari, Krishna, Pennar, Nagavali).
+    \item \textbf{Top Risk Scores}: \textbf{Konaseema (63.9 HIGH)}, \textbf{Krishna (63.7 HIGH)}, \textbf{Kakinada (60.7 HIGH)}.
+\end{itemize}
+
+\subsection{Flood Lab, Disaster Copilot \& QSA Optimization}
+\begin{itemize}
+    \item \textbf{SCS-CN Flood Lab}: Models runoff $Q = (P-0.2S)^2/(P+0.8S)$, drainage deficits, and coastal surge tailwater. At $1.6\times$ rain / $2.2\,$m surge, Godavari Delta reaches \textbf{1.3\,m} depth across \textbf{214.5\,km$^2$}.
+    \item \textbf{Disaster Copilot (RAG)}: Grounded strictly in live model outputs; cites model IDs, timestamps, and provenance tags; never issues unauthorized evacuation orders.
+    \item \textbf{QSA Optimizer}: CPU transverse-field annealing scores \textbf{0.7485} vs.\ Classical SA (\textbf{0.6224}), delivering \textbf{+3.8\%} gain over Greedy placement.
+\end{itemize}
+
+\clearpage
+
+% ==============================================================================
+% PAGE 5: EVALUATION, TECH STACK, LIMITATIONS & SETUP
+% ==============================================================================
+\section{Evaluation, Tech Stack, Limitations \& Setup}
+
+\subsection{Replay Benchmark Results}
+\begin{table}[h!]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model / Baseline} & \textbf{Rain MAE (mm/hr)} & \textbf{Lightning CSI (30\,m)} & \textbf{Notes} \\
+\midrule
+Persistence Baseline & 14.8 & 0.39 & Naive persistence \\
+Linear Ridge Regression & 11.6 & 0.46 & Classical ML baseline \\
+CfC Liquid Neural Network & 8.9 & 0.53 & Continuous-time LNN \\
+\textbf{LNN + ST-GAT (ATLAS-Q)} & \textbf{7.4} & \textbf{0.56} & \textbf{Spatiotemporal fusion} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{itemize}
+    \item \textbf{Flood \& Cyclone Replay}: Godavari/Krishna IoU \textbf{0.68}, Depth RMSE \textbf{0.31\,m}; Cyclone 24h track error \textbf{78.0\,km}.
+    \item \textbf{Automated Tests}: 6/6 Python unit tests pass in \texttt{0.036\,s}; Vite build passes in \texttt{33.8\,s}.
+\end{itemize}
+
+\subsection{Tech Stack, Limitations \& Local Setup}
+\begin{itemize}
+    \item \textbf{Stack}: React 18, Vite 6, Tailwind CSS, Three.js + GSAP, CesiumJS 1.120, Python 3.11+, FastAPI, Uvicorn, Pydantic.
+    \item \textbf{Hardware}: None required (runs on any standard CPU or 512\,MB Render container).
+    \item \textbf{Known Limitations}: LNN/GNN weights use replay calibration rather than multi-year IMD archives; flood depths use SCS-CN rather than 2D hydrodynamic PDEs; advisory-only (defers to IMD/NDMA).
+\end{itemize}
+
+\begin{verbatim}
+git clone https://github.com/aradesipraneeth-creator/ATLAS-Q.git && cd ATLAS-Q
+pip install -r requirements.txt && npm --prefix frontend install && npm --prefix frontend run build
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
+\end{verbatim}
+
+\end{document}

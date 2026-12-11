@@ -14,7 +14,8 @@ import {
   fetchLightningAnalysis, 
   fetchActiveCyclones,
   fetchLnnForecast,
-  fetchGnnSpatial
+  fetchGnnSpatial,
+  fetchLiveTelemetry
 } from '../services/api';
 
 export default function ForecastIntelligencePage({ regionMode = 'india' }) {
@@ -24,6 +25,7 @@ export default function ForecastIntelligencePage({ regionMode = 'india' }) {
   const [trackingData, setTrackingData] = useState(null);
   const [lightningData, setLightningData] = useState(null);
   const [selectedCyclone, setSelectedCyclone] = useState(null);
+  const [telemetry, setTelemetry] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -31,13 +33,15 @@ export default function ForecastIntelligencePage({ regionMode = 'india' }) {
       fetchGnnSpatial(1.0, 1.0).catch(() => null),
       fetchLiveTracking('kalbaishakhi').catch(() => null),
       fetchLightningAnalysis().catch(() => null),
-      fetchActiveCyclones().catch(() => null)
-    ]).then(([lnnRes, gnnRes, trackRes, lightRes, cycRes]) => {
+      fetchActiveCyclones().catch(() => null),
+      fetchLiveTelemetry().catch(() => null)
+    ]).then(([lnnRes, gnnRes, trackRes, lightRes, cycRes, telRes]) => {
       if (lnnRes?.lnn) setLnnData(lnnRes.lnn);
       if (gnnRes?.gnn) setGnnData(gnnRes.gnn);
       if (trackRes) setTrackingData(trackRes);
       if (lightRes) setLightningData(lightRes);
       if (cycRes?.cyclones?.length > 0) setSelectedCyclone(cycRes.cyclones[0]);
+      if (telRes?.telemetry) setTelemetry(telRes.telemetry);
     });
   }, []);
 
@@ -55,6 +59,16 @@ export default function ForecastIntelligencePage({ regionMode = 'india' }) {
           <div className="flex items-center space-x-2 text-xs font-mono text-[#735E60] glass-pill px-3 py-1 rounded-full">
             <Clock className="w-3.5 h-3.5" />
             <span>Scope: {regionMode === 'andhra_pradesh' ? 'Andhra Pradesh Pilot (4 km)' : 'All India (25 km)'}</span>
+            {telemetry && (
+              <>
+                <span>•</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  telemetry.provenance === 'REAL' ? 'bg-[#D3E4B7] text-[#28191D]' : 'bg-[#F4E3E6] text-[#A51F52]'
+                }`}>
+                  Open-Meteo + RainViewer: {telemetry.provenance}
+                </span>
+              </>
+            )}
           </div>
         </div>
 

@@ -31,7 +31,7 @@ const COPILOT_PRESETS = [
   "Which settlements intersect the simulated flood extent?"
 ];
 
-export default function DisasterManagementPage({ regionMode = 'andhra_pradesh' }) {
+export default function DisasterManagementPage({ regionMode = 'andhra_pradesh', voiceDirective = null }) {
   const [activeTab, setActiveTab] = useState('flood'); // 'flood', 'copilot', 'qsa'
   const [impactData, setImpactData] = useState(null);
   const [floodData, setFloodData] = useState(null);
@@ -60,6 +60,18 @@ export default function DisasterManagementPage({ regionMode = 'andhra_pradesh' }
     fetchFloodSimulation(rainMult, surgeM).then(res => setFloodData(res.flood)).catch(() => {});
     fetchAutomationStatus().then(res => setWatcherStatus(res.watcher)).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!voiceDirective) return;
+    const r = voiceDirective.rainfall_multiplier ?? rainMult;
+    const s = voiceDirective.storm_surge_m ?? surgeM;
+    setRainMult(r);
+    setSurgeM(s);
+    fetchFloodSimulation(r, s).then(res => setFloodData(res.flood)).catch(() => {});
+    if (voiceDirective.qsa) {
+      runDisasterOptimization(problemType, 12, 4).then(res => setQsaResults(res.solution)).catch(() => {});
+    }
+  }, [voiceDirective]);
 
   const handleTriggerAutonomousScan = async () => {
     try {

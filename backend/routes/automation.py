@@ -18,6 +18,7 @@ def automation_status():
 
 
 @router.post("/trigger-scan")
+@router.post("/scan-now")
 async def trigger_autonomous_scan(
     rainfall_multiplier: float = Query(1.0, ge=0.5, le=5.0),
 ):

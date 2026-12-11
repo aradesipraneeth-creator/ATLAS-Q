@@ -91,5 +91,41 @@ class TestAtlasQIntelligencePipeline(unittest.TestCase):
         self.assertEqual(bundle["open_meteo"]["station_count"], 16)
 
 
+    def test_voice_action_agent(self):
+        from fastapi.testclient import TestClient
+        from backend.main import app
+        client = TestClient(app)
+        resp = client.post(
+            "/api/agent/voice-command",
+            json={
+                "transcript": "Zoom into Konaseema, set rainfall to 1.6x and storm surge to 2.2 meters, and optimize shelters"
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["extracted_params"]["district"], "Konaseema")
+        self.assertAlmostEqual(body["extracted_params"]["rainfall_multiplier"], 1.6, places=2)
+        self.assertAlmostEqual(body["extracted_params"]["storm_surge_m"], 2.2, places=2)
+        self.assertTrue(len(body["ui_actions"]) >= 2)
+        self.assertTrue(len(body["agent_trace"]) >= 3)
+        self.assertIn("IMD", body["disclaimer"])
+        self.assertTrue(len(body["spoken_summary"].split()) <= 35)
+
+    def test_automation_sentinel_scan(self):
+        from fastapi.testclient import TestClient
+        from backend.main import app
+        client = TestClient(app)
+        scan_resp = client.post("/api/automation/scan-now?rainfall_multiplier=1.6")
+        self.assertEqual(scan_resp.status_code, 200)
+        scan_body = scan_resp.json()
+        self.assertEqual(scan_body["status"], "ok")
+        self.assertEqual(scan_body["districts_scanned"], 16)
+
+        status_resp = client.get("/api/automation/status")
+        self.assertEqual(status_resp.status_code, 200)
+        self.assertEqual(status_resp.json()["status"], "ok")
+
+
 if __name__ == "__main__":
     unittest.main()

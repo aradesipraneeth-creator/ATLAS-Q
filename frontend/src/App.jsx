@@ -6,7 +6,8 @@ import DisasterManagementPage from './pages/DisasterManagementPage';
 import AboutPage from './pages/AboutPage';
 import StormDetailModal from './components/StormDetailModal';
 import ScenarioModal from './components/ScenarioModal';
-import { fetchHealth, fetchDashboard, fetchStorms, fetchRiskAnalysis } from './services/api';
+import VoiceAgentBar from './components/VoiceAgentBar';
+import { fetchHealth, fetchDashboard, fetchStorms, fetchRiskAnalysis, getReportCapXmlUrl } from './services/api';
 import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 
 const CinematicIntro3D = lazy(() => import('./components/CinematicIntro3D'));
@@ -53,6 +54,27 @@ export default function App() {
     setShowIntro(false);
   };
   const [regionMode, setRegionMode] = useState('india'); // 'india' or 'andhra_pradesh'
+  const [voiceDirective, setVoiceDirective] = useState(null);
+
+  const handleVoiceActions = (res) => {
+    const actions = res?.ui_actions || [];
+    for (const act of actions) {
+      if (act.type === 'NAVIGATE') {
+        const pageMap = {
+          earth: 'command-center',
+          predictive: 'forecast-intelligence',
+          simulation: 'disaster-management',
+          research: 'about',
+        };
+        if (pageMap[act.page]) setActiveTab(pageMap[act.page]);
+      } else if (act.type === 'SET_FLOOD_PARAMS') {
+        setRegionMode('andhra_pradesh');
+        setVoiceDirective({ ...act, _ts: Date.now(), qsa: actions.some((a) => a.type === 'RUN_QSA') });
+      } else if (act.type === 'EXPORT_CAP_XML') {
+        window.open(getReportCapXmlUrl(act.district || 'Konaseema'), '_blank');
+      }
+    }
+  };
   const [systemOnline, setSystemOnline] = useState(false);
   const [demoMode, setDemoMode] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -181,7 +203,7 @@ export default function App() {
 
               {/* PAGE 03: DISASTER SIMULATION LAB */}
               {(activeTab === 'disaster-management' || activeTab === 'risk-intelligence' || activeTab === 'ai-optimization') && (
-                <DisasterManagementPage regionMode={regionMode} />
+                <DisasterManagementPage regionMode={regionMode} voiceDirective={voiceDirective} />
               )}
 
               {/* PAGE 04: ATLAS-Q RESEARCH */}
@@ -210,6 +232,9 @@ export default function App() {
           }}
         />
       )}
+
+      {/* Global Floating Voice-to-Action Agent Bar */}
+      <VoiceAgentBar onExecuteActions={handleVoiceActions} />
 
       {/* Editorial Berry Footer */}
       <footer className="mt-16 bg-[#A51F52] text-white rounded-t-[2.5rem] sm:rounded-t-[3.5rem] pt-12 pb-8 px-6 sm:px-12 shadow-md">

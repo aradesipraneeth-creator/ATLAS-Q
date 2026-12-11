@@ -33,6 +33,36 @@ GUIDELINE_DISCLAIMER = (
 
 LLM_TIMEOUT_SEC = 1.5
 
+_FASTEMBED_MODEL = None
+
+
+def retrieve_semantic_sops(query: str, docs: List[str], top_k: int = 2) -> Dict[str, Any]:
+    """
+    Uses FastEmbed (BAAI/bge-small-en-v1.5, quantized ONNX CPU) for semantic retrieval
+    over IMD SOPs and district telemetry, with pure-Python keyword fallback if offline.
+    """
+    global _FASTEMBED_MODEL
+    try:
+        from fastembed import TextEmbedding  # type: ignore
+        if _FASTEMBED_MODEL is None:
+            _FASTEMBED_MODEL = TextEmbedding(model_name="BAAI/bge-small-en-v1.5")
+        q_vec = list(_FASTEMBED_MODEL.embed([query]))[0]
+        d_vecs = list(_FASTEMBED_MODEL.embed(docs))
+        scored = []
+        for idx, dv in enumerate(d_vecs):
+            score = float(sum(a * b for a, b in zip(q_vec, dv)))
+            scored.append((score, docs[idx]))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return {"backend": "fastembed:BAAI/bge-small-en-v1.5", "matches": [m[1] for m in scored[:top_k]]}
+    except Exception:
+        q_tokens = set(query.lower().split())
+        scored = []
+        for doc in docs:
+            overlap = len(q_tokens & set(doc.lower().split()))
+            scored.append((overlap, doc))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return {"backend": "keyword_fallback", "matches": [m[1] for m in scored[:top_k]]}
+
 
 class AgentPlan(BaseModel):
     question: str

@@ -27,6 +27,7 @@ from backend.routes.cyclones import router as cyclones_router
 from backend.routes.disaster import router as disaster_router
 from backend.routes.intelligence import router as intelligence_router
 from backend.routes.automation import router as automation_router
+from backend.routes.agent import router as agent_router
 from backend.services.automation_service import start_background_watcher, stop_background_watcher
 from backend.data.demo_data import get_current_iso, DEMO_DISCLAIMER
 
@@ -70,6 +71,7 @@ app.include_router(cyclones_router)
 app.include_router(disaster_router)
 app.include_router(intelligence_router)
 app.include_router(automation_router)
+app.include_router(agent_router)
 
 @app.get("/api/health", tags=["Health"])
 def health_check():

@@ -187,3 +187,12 @@ export async function triggerAutonomousScan(rainfallMultiplier = 1.0) {
   });
   return handleResponse(res);
 }
+
+export async function sendVoiceCommand(transcript) {
+  const res = await fetch(`${API_BASE}/agent/voice-command`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ transcript }),
+  });
+  return handleResponse(res);
+}

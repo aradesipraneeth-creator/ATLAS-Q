@@ -1,258 +1,559 @@
 import React, { useState, useRef } from 'react';
-import { Mic, MicOff, Volume2, VolumeX, Sparkles, Loader2, X, CheckCircle2 } from 'lucide-react';
+import {
+  Mic,
+  MicOff,
+  Send,
+  Volume2,
+  VolumeX,
+  X,
+  CheckCircle2,
+  AlertTriangle,
+  ShieldCheck,
+  Sparkles,
+  Activity,
+  Navigation,
+  Minimize2,
+  RotateCcw,
+  MessageSquare,
+  AudioWaveform,
+  ShieldAlert,
+  Radar
+} from 'lucide-react';
 import { sendVoiceCommand } from '../services/api';
 
-const VOICE_PRESETS = [
-  "Zoom into Andhra Pradesh map and show river risk",
-  "Simulate 1.8x rain and 2.5m surge in Kakinada & optimize shelters",
-  "What is IMD Red Alert rainfall threshold and how does LNN help?",
-  "Run live Open-Meteo weather scan and export CAP alert",
-];
+export default function VoiceAgentBar({
+  onExecuteActions = (actions) => {
+    if (typeof window !== 'undefined' && typeof window.executeAtlasActions === 'function') {
+      window.executeAtlasActions(actions);
+    }
+  },
+  initialOpen = true
+}) {
+  const [isOpen, setIsOpen] = useState(initialOpen);
+  const [mode, setMode] = useState('orb'); // 'orb' | 'chat'
+  const [query, setQuery] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [showBriefingDrawer, setShowBriefingDrawer] = useState(false);
+  const [statusNote, setStatusNote] = useState('');
+  const [authorizedId, setAuthorizedId] = useState(null);
 
-export default function VoiceAgentBar({ onExecuteActions }) {
-  const [listening, setListening] = useState(false);
-  const [ttsEnabled, setTtsEnabled] = useState(true);
-  const [transcript, setTranscript] = useState('');
-  const [processing, setProcessing] = useState(false);
-  const [lastResult, setLastResult] = useState(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [pendingApproval, setPendingApproval] = useState(null);
-  const [authStatusMsg, setAuthStatusMsg] = useState(null);
+  const [agentResponse, setAgentResponse] = useState({
+    answer:
+      '• SITUATION: Cyclone Remal watch active — ask any live question or issue a dispatch command.\n• WHAT TO DO (RECOMMENDED ACTION): Use the quick pills below or tap the orb to query live Open-Meteo, OpenWeatherMap, and 4-engine physics models.',
+    spoken_summary:
+      'Cyclone Remal watch active — ask any live question or issue a dispatch command.',
+    agent_trace: [],
+    ui_actions: [],
+    pending_approval: null
+  });
+
   const recognitionRef = useRef(null);
 
+  const quickChips = [
+    { label: 'Zoom AP Map', icon: Navigation, prompt: 'Zoom into Andhra Pradesh map and show high-risk river districts.' },
+    { label: 'Kakinada 1.8x', icon: Activity, prompt: 'Simulate 1.8x rainfall and 2.4m surge in Kakinada and optimize shelters.' },
+    { label: 'IMD Red Alert', icon: ShieldAlert, prompt: 'What is IMD Red Alert rainfall threshold?' },
+    { label: 'Live Scan', icon: Radar, prompt: 'Run live Open-Meteo weather scan across Andhra Pradesh.' }
+  ];
+
   const speakText = (text) => {
-    if (!ttsEnabled || !text || typeof window === 'undefined' || !window.speechSynthesis) return;
+    if (isMuted || typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
     try {
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = 1.03;
-      window.speechSynthesis.speak(utter);
+      const cleaned = text.replace(/[*#•`]/g, '').replace(/\s+/g, ' ').trim();
+      const utterance = new SpeechSynthesisUtterance(cleaned.slice(0, 260));
+      utterance.rate = 1.03;
+      utterance.pitch = 1.0;
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+      window.speechSynthesis.speak(utterance);
     } catch {
-      // Ignore TTS errors on unsupported browsers
+      setIsSpeaking(false);
     }
   };
 
-  const handleApprove = () => {
-    if (!pendingApproval) return;
-    if (window.executeAtlasActions) {
-      window.executeAtlasActions(pendingApproval.ui_actions_on_confirm || []);
+  const handleApproveAction = (approval) => {
+    if (!approval) return;
+    setAuthorizedId(approval.approval_id);
+    if (Array.isArray(approval.ui_actions_on_confirm)) {
+      onExecuteActions(approval.ui_actions_on_confirm);
     }
-    setAuthStatusMsg('✔ Authorized by Officer');
-    setPendingApproval(null);
-    speakText('Authorization confirmed. Executing dispatch protocol now.');
-    setTimeout(() => setAuthStatusMsg(null), 4000);
+    const confirmMsg = 'Authorization confirmed. Executing dispatch protocol now.';
+    setStatusNote('✔ Authorized by Officer — Protocol Executed');
+    speakText(confirmMsg);
   };
 
-  const handleCancelApproval = () => {
-    setPendingApproval(null);
-    setAuthStatusMsg('✖ Action Cancelled by Officer');
-    setTimeout(() => setAuthStatusMsg(null), 3000);
-  };
-
-  const runCommand = async (text) => {
-    const clean = (text || '').trim();
-    if (!clean) return;
-    if (pendingApproval && /^(yes|proceed|yes,?\s*proceed|approve)$/i.test(clean)) {
-      handleApprove();
+  const submitCommand = async (rawText) => {
+    const clean = (rawText || '').trim();
+    if (!clean) {
+      const msg = "Please be clear — I didn't catch that. Please repeat or type your question.";
+      setStatusNote(msg);
+      speakText(msg);
       return;
     }
-    setTranscript(clean);
-    setProcessing(true);
+
+    if (
+      agentResponse?.pending_approval &&
+      authorizedId !== agentResponse.pending_approval.approval_id &&
+      /^(yes|proceed|yes,?\s*proceed|approve|confirm|go ahead)\b/i.test(clean)
+    ) {
+      handleApproveAction(agentResponse.pending_approval);
+      setQuery('');
+      return;
+    }
+
+    setStatusNote('');
+    setIsLoading(true);
+    setIsOpen(true);
+
     try {
-      const res = await sendVoiceCommand(clean);
-      setLastResult(res);
-      setDrawerOpen(true);
-      if (res.pending_approval) {
-        setPendingApproval(res.pending_approval);
+      const data = await sendVoiceCommand(clean);
+      const resolvedAnswer = data.answer || data.reply || data.message || '';
+      const cleanSpoken = data.spoken_summary || resolvedAnswer.split('\n')[0];
+
+      setAgentResponse({
+        ...data,
+        answer: resolvedAnswer,
+        spoken_summary: cleanSpoken
+      });
+      setAuthorizedId(null);
+      setQuery('');
+      setShowBriefingDrawer(true);
+
+      if (Array.isArray(data.ui_actions) && data.ui_actions.length > 0) {
+        onExecuteActions(data.ui_actions);
       }
-      if (onExecuteActions) {
-        onExecuteActions(res);
-      }
-      if (res.spoken_summary) {
-        speakText(res.spoken_summary);
-      }
-    } catch (err) {
-      const msg = 'Please be clear and try again — reconnecting to ATLAS-Q sensors...';
-      setLastResult({ error: msg });
-      setDrawerOpen(true);
-      speakText(msg);
+      speakText(cleanSpoken);
+    } catch {
+      setStatusNote('Please be clear and try again — reconnecting to ATLAS-Q sensors...');
     } finally {
-      setProcessing(false);
+      setIsLoading(false);
     }
   };
 
   const toggleMic = () => {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setDrawerOpen(true);
-      setLastResult({ error: 'Web Speech API not supported in this browser. Use a preset chip below.' });
+    if (isListening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {}
+      setIsListening(false);
       return;
     }
 
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
+    const SpeechRecognition =
+      typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+    if (!SpeechRecognition) {
+      setStatusNote('Microphone unavailable in this browser — switch to Chat mode to type.');
+      setMode('chat');
       return;
     }
 
-    const rec = new SpeechRec();
-    rec.lang = 'en-IN';
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    recognitionRef.current = rec;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognitionRef.current = recognition;
 
-    rec.onresult = (event) => {
-      let interim = '';
-      let finalTxt = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const piece = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalTxt += piece;
-        else interim += piece;
-      }
-      setTranscript(finalTxt || interim);
-      if (finalTxt.trim()) {
-        setListening(false);
-        runCommand(finalTxt.trim());
-      }
+    let capturedTranscript = '';
+
+    recognition.onstart = () => {
+      setIsListening(true);
+      setStatusNote('Listening...');
     };
-    rec.onerror = (ev) => {
-      setListening(false);
+
+    recognition.onresult = (event) => {
+      capturedTranscript = event.results?.[0]?.[0]?.transcript || '';
+      setQuery(capturedTranscript);
+    };
+
+    recognition.onerror = (ev) => {
+      setIsListening(false);
       if (ev?.error === 'no-speech' || ev?.error === 'aborted') {
-        const msg = "Please be clear — I didn't catch that. Please repeat your question.";
-        setLastResult({ error: msg });
-        setDrawerOpen(true);
+        const msg = "Please be clear — I didn't catch that. Please repeat or type your question.";
+        setStatusNote(msg);
         speakText(msg);
       }
     };
-    rec.onend = () => setListening(false);
 
-    setListening(true);
-    rec.start();
+    recognition.onend = () => {
+      setIsListening(false);
+      if (capturedTranscript.trim()) {
+        submitCommand(capturedTranscript);
+      } else {
+        setStatusNote("Please be clear — I didn't catch that. Please repeat or type your question.");
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
+
+  const renderStructuredBrief = (text) => {
+    if (!text) return null;
+    const lines = text.split('\n').filter((l) => l.trim().length > 0);
+    return (
+      <div className="space-y-2 text-xs leading-relaxed text-[#24122B]">
+        {lines.map((line, idx) => {
+          const cleanLine = line.replace(/^[•\-*]\s*/, '');
+          const match = cleanLine.match(
+            /^(SITUATION|WHAT TO DO(?:\s*\(RECOMMENDED ACTION\))?|RECOMMENDED SOLUTION|REASON|CONFIRMATION):\s*(.*)$/i
+          );
+          if (match) {
+            const label = match[1].toUpperCase();
+            const body = match[2];
+            const badgeStyle = label.startsWith('SITUATION')
+              ? 'bg-[#FCE8F3] text-[#8C1D40] border-[#8C1D40]/20'
+              : label.startsWith('WHAT') || label.startsWith('RECOMMENDED')
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : 'bg-amber-50 text-amber-800 border-amber-200';
+            return (
+              <div key={idx} className="space-y-0.5">
+                <span
+                  className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider border ${badgeStyle}`}
+                >
+                  {label}
+                </span>
+                <p className="text-[#24122B]">{body}</p>
+              </div>
+            );
+          }
+          return (
+            <p key={idx} className="font-semibold text-[#5E1A47]">
+              {cleanLine}
+            </p>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[95vw] max-w-3xl space-y-2">
-      {/* Officer-in-the-Loop Authorization Card */}
-      {pendingApproval && (
-        <div className="rounded-2xl p-4 border-2 border-[#A51F52] shadow-2xl bg-[#28191D] text-white space-y-2.5 text-xs">
-          <div className="flex items-center justify-between font-mono font-bold text-[#F4E3E6]">
-            <span>🛡️ OFFICER AUTHORIZATION REQUIRED: {pendingApproval.title}</span>
-          </div>
-          <div className="space-y-1 text-[11px] leading-relaxed">
-            <div><span className="font-mono font-bold text-amber-300">SITUATION:</span> {pendingApproval.situation}</div>
-            <div><span className="font-mono font-bold text-emerald-300">RECOMMENDED SOLUTION:</span> {pendingApproval.solution}</div>
-            <div><span className="font-mono font-bold text-sky-300">REASON:</span> {pendingApproval.reason}</div>
-          </div>
-          <div className="flex items-center justify-between pt-1">
-            <span className="font-mono font-bold text-white">{pendingApproval.prompt}</span>
-            <div className="flex items-center space-x-2">
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Space+Grotesk:wght@700;800&display=swap');
+        @keyframes orbFloat {
+          0%, 100% { transform: translateY(0px) scale(1) rotate(0deg); }
+          50% { transform: translateY(-6px) scale(1.04) rotate(180deg); }
+        }
+        @keyframes orbPulseRing {
+          0% { transform: scale(0.95); opacity: 0.7; }
+          70% { transform: scale(1.38); opacity: 0; }
+          100% { transform: scale(1.38); opacity: 0; }
+        }
+        .atlas-liquid-orb {
+          background: conic-gradient(from 140deg at 38% 32%, #381E72 0deg, #6D28D9 95deg, #8C1D40 210deg, #EC4899 300deg, #381E72 360deg);
+          box-shadow:
+            inset -12px -14px 26px rgba(35, 4, 30, 0.72),
+            inset 9px 10px 20px rgba(255, 255, 255, 0.85),
+            0 20px 44px rgba(140, 29, 64, 0.32);
+          animation: orbFloat 5.5s ease-in-out infinite;
+        }
+        .atlas-orb-ring {
+          animation: orbPulseRing 1.9s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+      `}</style>
+
+      {/* Main Floating Glassmorphic Card */}
+      {isOpen && (
+        <div className="fixed bottom-6 right-24 z-50 w-[370px] sm:w-[395px] min-h-[470px] rounded-[30px] bg-white/95 backdrop-blur-2xl border border-[#8C1D40]/15 shadow-[0_28px_70px_-12px_rgba(92,16,64,0.28)] overflow-hidden flex flex-col font-['Plus_Jakarta_Sans']">
+          {/* Top Header Bar */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100/90">
+            <div className="flex items-center gap-2.5">
               <button
-                onClick={handleApprove}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-mono font-bold transition"
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                title="Collapse Assistant"
               >
-                ✅ Yes, Proceed
+                <Minimize2 className="w-4 h-4 stroke-[2.25]" />
               </button>
+              <span className="font-['Space_Grotesk'] text-[15px] font-extrabold tracking-[0.12em] uppercase text-slate-950">
+                ATLAS-Q AI
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
               <button
-                onClick={handleCancelApproval}
-                className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono font-bold transition"
+                type="button"
+                onClick={() => {
+                  if (!isMuted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    setIsSpeaking(false);
+                  }
+                  setIsMuted((m) => !m);
+                }}
+                className="p-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                title={isMuted ? 'Unmute Voice' : 'Mute Voice'}
               >
-                ✖ Cancel
+                {isMuted ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowBriefingDrawer((v) => !v)}
+                className={`relative p-1.5 rounded-full transition cursor-pointer ${
+                  showBriefingDrawer ? 'bg-[#8C1D40]/10 text-[#8C1D40]' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+                title="Toggle Briefing Trace"
+              >
+                <Sparkles className="w-4 h-4" />
+                {agentResponse?.agent_trace?.length > 0 && (
+                  <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#8C1D40]" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowBriefingDrawer(true)}
+                className={`p-1.5 rounded-full transition cursor-pointer ${
+                  agentResponse?.pending_approval ? 'text-amber-600 bg-amber-50' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+                title="Officer Alert / Pending Approval"
+              >
+                <AlertTriangle className="w-4 h-4" />
               </button>
             </div>
           </div>
-        </div>
-      )}
 
-      {authStatusMsg && (
-        <div className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-mono font-bold text-center shadow-lg">
-          {authStatusMsg}
-        </div>
-      )}
+          {/* Center Body */}
+          <div className="relative flex-1 flex flex-col justify-between bg-gradient-to-b from-white via-white to-[#F8F5FC]">
+            {showBriefingDrawer || mode === 'chat' ? (
+              <div className="p-4 overflow-y-auto max-h-[340px] space-y-3 flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#8C1D40] flex items-center gap-1">
+                    <Activity className="w-3 h-3" /> Live Gemini Decision Briefing
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBriefingDrawer(false);
+                      setMode('orb');
+                    }}
+                    className="text-[11px] font-bold text-[#6D28D9] hover:underline cursor-pointer"
+                  >
+                    Back to Orb
+                  </button>
+                </div>
 
-      {/* Expandable Agent Execution Trace Drawer */}
-      {drawerOpen && lastResult && (
-        <div className="glass-panel rounded-2xl p-4 border border-white/80 shadow-xl bg-white/95 backdrop-blur-md space-y-2.5 text-xs">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2 font-mono font-bold text-[#A51F52]">
-              <Sparkles className="w-4 h-4" />
-              <span>ATLAS-Q VOICE AGENT TRACE</span>
-            </div>
-            <button onClick={() => setDrawerOpen(false)} className="p-1 rounded-lg hover:bg-[#F4E3E6] text-[#735E60]">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+                {renderStructuredBrief(agentResponse?.answer)}
 
-          {lastResult.error ? (
-            <div className="text-red-700 font-mono">{lastResult.error}</div>
-          ) : (
-            <>
-              <div className="text-[#28191D] font-medium whitespace-pre-line">{lastResult.answer || lastResult.reply || lastResult.message || lastResult.spoken_summary}</div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {lastResult.agent_trace?.map((t) => (
-                  <div key={t.step} className="p-2 rounded-xl bg-[#FDF9F8] border border-[#EBDCD8] space-y-0.5">
-                    <div className="flex items-center justify-between font-mono text-[10px] font-bold text-[#28191D]">
-                      <span>[{t.step}] {t.tool}</span>
-                      <span className="text-[#735E60]">{t.latency_ms}ms</span>
+                {agentResponse?.pending_approval && (
+                  <div className="p-3 rounded-2xl bg-[#FDF4F8] border border-[#8C1D40]/25 space-y-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#8C1D40]">
+                      <ShieldCheck className="w-4 h-4 shrink-0" />
+                      <span>{agentResponse.pending_approval.title}</span>
                     </div>
-                    <div className="text-[10px] text-[#735E60] truncate">{t.summary}</div>
-                    <span className="inline-flex items-center space-x-1 text-[9px] font-mono font-bold text-emerald-700">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>{t.provenance}</span>
-                    </span>
+                    {authorizedId === agentResponse.pending_approval.approval_id ? (
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Authorized &amp; Executed</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleApproveAction(agentResponse.pending_approval)}
+                          className="px-3 py-1.5 rounded-xl bg-[#8C1D40] hover:bg-[#701532] text-white text-[11px] font-bold transition cursor-pointer"
+                        >
+                          ✅ Yes, Proceed
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAgentResponse((prev) => ({ ...prev, pending_approval: null }))}
+                          className="px-2.5 py-1.5 rounded-xl bg-white text-slate-600 border border-slate-200 text-[11px] font-semibold hover:bg-slate-50 transition cursor-pointer"
+                        >
+                          ✖ Dismiss
+                        </button>
+                      </div>
+                    )}
                   </div>
-                ))}
+                )}
+
+                {Array.isArray(agentResponse?.agent_trace) && agentResponse.agent_trace.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {agentResponse.agent_trace.map((t, i) => (
+                      <span
+                        key={i}
+                        className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200/70 text-[10px] font-semibold text-purple-900"
+                      >
+                        {t.tool}: {t.latency_ms}ms
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-            </>
-          )}
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center px-6 pt-5 pb-2 text-center">
+                <div className="relative flex items-center justify-center my-2">
+                  {(isListening || isSpeaking || isLoading) && (
+                    <span className="atlas-orb-ring absolute w-36 h-36 rounded-full border-2 border-[#6D28D9]/70" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleMic}
+                    title="Tap Orb to Speak"
+                    className={`atlas-liquid-orb relative w-32 h-32 rounded-full cursor-pointer transition-transform hover:scale-105 focus:outline-none ${
+                      isListening || isSpeaking ? 'scale-105' : ''
+                    }`}
+                  >
+                    <span className="absolute top-3 left-5 w-10 h-4 rounded-full bg-white/55 blur-[1px] -rotate-25" />
+                  </button>
+                </div>
+
+                <span className="mt-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-widest uppercase bg-[#8C1D40]/10 text-[#8C1D40]">
+                  {isListening ? 'LISTENING' : isSpeaking ? 'SPEAKING' : 'LIVE SENSORS'}
+                </span>
+
+                <p className="mt-2 text-[13px] font-extrabold tracking-tight text-slate-800 line-clamp-2 max-w-[300px]">
+                  {statusNote
+                    ? statusNote
+                    : isLoading
+                    ? 'Synthesizing live sensors & Gemini intelligence...'
+                    : agentResponse?.spoken_summary}
+                </p>
+
+                {/* Medium-Big Quick-Action Pills */}
+                <div className="mt-4 flex flex-wrap justify-center gap-2 w-full">
+                  {quickChips.map((chip, idx) => {
+                    const Icon = chip.icon;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => submitCommand(chip.prompt)}
+                        className="px-4 py-2.5 rounded-2xl text-[13px] font-extrabold bg-[#F8F5FC] hover:bg-[#8C1D40] text-slate-900 hover:text-white border border-[#8C1D40]/15 shadow-sm flex items-center gap-2 transition-all cursor-pointer"
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{chip.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Inline Type-or-Speak Input Bar */}
+            {mode === 'chat' && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitCommand(query);
+                }}
+                className="px-4 pb-2 pt-1.5 flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ask any live question..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-purple-200 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#8C1D40]"
+                />
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="p-2.5 rounded-xl bg-[#8C1D40] text-white hover:bg-[#701532] disabled:opacity-50 shadow-sm cursor-pointer"
+                >
+                  <Send className="w-4 h-4 stroke-[2.25]" />
+                </button>
+              </form>
+            )}
+
+            {/* Bottom 3 Large 54px Circular Outline Buttons */}
+            <div className="px-6 pb-5 pt-2 flex items-center justify-center gap-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusNote('');
+                  setIsOpen(false);
+                }}
+                className="w-[54px] h-[54px] rounded-full bg-white hover:bg-purple-50 border-[1.5px] border-purple-300 text-purple-700 flex items-center justify-center shadow-sm transition hover:scale-105 cursor-pointer"
+                title="Close / Clear"
+              >
+                <X className="w-5 h-5 stroke-[2]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => submitCommand('Run live Open-Meteo weather scan across Andhra Pradesh.')}
+                className="w-[54px] h-[54px] rounded-full bg-white hover:bg-purple-50 border-[1.5px] border-purple-300 text-purple-700 flex items-center justify-center shadow-sm transition hover:scale-105 cursor-pointer"
+                title="Refresh Live Telemetry"
+              >
+                <RotateCcw className="w-5 h-5 stroke-[2]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleMic}
+                className={`w-[54px] h-[54px] rounded-full border-[1.5px] flex items-center justify-center shadow-sm transition hover:scale-105 cursor-pointer ${
+                  isListening
+                    ? 'bg-[#8C1D40] border-[#8C1D40] text-white ring-4 ring-[#8C1D40]/25 animate-pulse'
+                    : 'bg-white hover:bg-purple-50 border-purple-300 text-purple-700'
+                }`}
+                title={isListening ? 'Stop Listening' : 'Start Voice Input'}
+              >
+                {isListening ? <Mic className="w-5 h-5 stroke-[2]" /> : <MicOff className="w-5 h-5 stroke-[2]" />}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Floating Voice Pill Bar */}
-      <div className="rounded-full bg-[#28191D]/95 text-white px-3 py-2 shadow-2xl border border-white/15 backdrop-blur-md flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            onClick={toggleMic}
-            disabled={processing}
-            className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold transition ${
-              listening ? 'bg-red-500 text-white animate-pulse' : 'bg-[#A51F52] hover:bg-[#8e1945] text-white'
-            }`}
-          >
-            {processing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-            <span>{processing ? 'Running...' : listening ? 'Listening' : 'ATLAS-Q Voice Agent'}</span>
-          </button>
+      {/* Right-Edge Vertical Dock */}
+      <div className="fixed bottom-6 right-5 z-50 flex flex-col items-center gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setIsOpen(true);
+            setMode('chat');
+            setShowBriefingDrawer(true);
+          }}
+          className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-md border transition cursor-pointer ${
+            isOpen && mode === 'chat'
+              ? 'bg-[#381E72] text-white border-[#381E72]'
+              : 'bg-white/95 hover:bg-white text-slate-700 border-[#8C1D40]/15'
+          }`}
+          title="Chat Input & Decision Briefing"
+        >
+          <MessageSquare className="w-5 h-5" />
+        </button>
 
-          <input
-            type="text"
-            value={transcript}
-            onChange={(e) => setTranscript(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && runCommand(transcript)}
-            placeholder="Speak or type a command (e.g. Simulate 1.6x rain in Konaseema)..."
-            className="flex-1 bg-transparent text-xs text-white placeholder-white/50 focus:outline-none px-2"
-          />
+        <button
+          type="button"
+          onClick={() => {
+            setIsOpen(true);
+            setMode('orb');
+            setShowBriefingDrawer(false);
+          }}
+          className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-md border transition cursor-pointer ${
+            isOpen && mode === 'orb'
+              ? 'bg-[#381E72] text-white border-[#381E72]'
+              : 'bg-white/95 hover:bg-white text-slate-700 border-[#8C1D40]/15'
+          }`}
+          title="Voice Waveform Mode"
+        >
+          <AudioWaveform className="w-5 h-5" />
+        </button>
 
-          <button
-            onClick={() => setTtsEnabled(!ttsEnabled)}
-            title={ttsEnabled ? 'Voice output ON' : 'Voice output OFF'}
-            className="p-1.5 rounded-full hover:bg-white/10 text-white/80"
-          >
-            {ttsEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          </button>
-        </div>
-
-        {/* 3 Noise-Proof Voice Preset Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 px-1">
-          {VOICE_PRESETS.map((preset, idx) => (
-            <button
-              key={idx}
-              onClick={() => runCommand(preset)}
-              disabled={processing}
-              className="text-[10px] font-mono bg-white/10 hover:bg-white/20 text-white/90 px-2.5 py-0.5 rounded-full transition truncate max-w-[260px]"
-            >
-              🎙️ &lsquo;{preset}&rsquo;
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="atlas-liquid-orb w-14 h-14 rounded-full flex items-center justify-center shadow-xl border-2 border-white/80 transition-transform hover:scale-105 cursor-pointer"
+          title={isOpen ? 'Collapse ATLAS-Q AI' : 'Launch ATLAS-Q AI'}
+        >
+          <span className="w-4 h-3 rounded-xl bg-white/90 flex items-center justify-center gap-0.5">
+            <span className="w-1 h-1 rounded-full bg-[#8C1D40]" />
+            <span className="w-1 h-1 rounded-full bg-[#8C1D40]" />
+          </span>
+        </button>
       </div>
-    </div>
+    </>
   );
 }

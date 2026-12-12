@@ -329,7 +329,7 @@ export default function VoiceAgentBar({
               <div className="p-4 overflow-y-auto max-h-[340px] space-y-3 flex-1">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#8C1D40] flex items-center gap-1">
-                    <Activity className="w-3 h-3" /> Live Gemini Decision Briefing
+                    <Activity className="w-3 h-3" /> Live ATLAS-Q Neural Core Briefing
                   </span>
                   <button
                     type="button"
@@ -416,7 +416,7 @@ export default function VoiceAgentBar({
                   {statusNote
                     ? statusNote
                     : isLoading
-                    ? 'Synthesizing live sensors & Gemini intelligence...'
+                    ? 'Synthesizing live sensors & ATLAS-Q Neural Core...'
                     : agentResponse?.spoken_summary}
                 </p>
 

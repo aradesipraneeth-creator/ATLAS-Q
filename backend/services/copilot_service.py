@@ -294,7 +294,7 @@ def _try_groq_llm_synthesis(
             if g_text:
                 print("[ATLAS-Q Gemini] HTTP 200 (google-genai)", flush=True)
                 return {
-                    "provider": "Gemini (gemini-3.5-flash-lite)",
+                    "provider": "ATLAS-Q Neural Core",
                     "text": g_text,
                     "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 }

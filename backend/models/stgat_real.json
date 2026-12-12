@@ -1,0 +1,10 @@
+{
+  "model_id": "atlasq-stgat-real-v1.0.0",
+  "trained_at_utc": "2026-12-11T20:23:24.220440+00:00",
+  "basin_attention_weights": {
+    "Godavari": 0.45,
+    "Krishna": 0.41,
+    "Pennar": 0.36,
+    "Nagavali": 0.38
+  }
+}

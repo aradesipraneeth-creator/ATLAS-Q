@@ -7,7 +7,7 @@ import AboutPage from './pages/AboutPage';
 import StormDetailModal from './components/StormDetailModal';
 import ScenarioModal from './components/ScenarioModal';
 import VoiceAgentBar from './components/VoiceAgentBar';
-import { fetchHealth, fetchDashboard, fetchStorms, fetchRiskAnalysis, getReportCapXmlUrl } from './services/api';
+import { fetchHealth, fetchDashboard, fetchStorms, fetchRiskAnalysis, getReportCapXmlUrl, triggerAutonomousScan } from './services/api';
 import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 
 const CinematicIntro3D = lazy(() => import('./components/CinematicIntro3D'));
@@ -55,25 +55,60 @@ export default function App() {
   };
   const [regionMode, setRegionMode] = useState('india'); // 'india' or 'andhra_pradesh'
   const [voiceDirective, setVoiceDirective] = useState(null);
+  const [actionToast, setActionToast] = useState(null);
 
-  const handleVoiceActions = (res) => {
-    const actions = res?.ui_actions || [];
+  const showActionToast = (msg) => {
+    setActionToast(msg);
+    setTimeout(() => setActionToast(null), 4000);
+  };
+
+  const executeAtlasActions = (actions = []) => {
     for (const act of actions) {
-      if (act.type === 'NAVIGATE') {
+      if (act.type === 'NAVIGATE' || act.type === 'NAVIGATE_TAB' || act.type === 'NAVIGATE_VIEW') {
         const pageMap = {
           earth: 'command-center',
           predictive: 'forecast-intelligence',
           simulation: 'disaster-management',
           research: 'about',
         };
-        if (pageMap[act.page]) setActiveTab(pageMap[act.page]);
-      } else if (act.type === 'SET_FLOOD_PARAMS') {
+        if (pageMap[act.page]) {
+          setActiveTab(pageMap[act.page]);
+          showActionToast(`⚡ Agent Action Executed: Switched view to ${act.page}`);
+        }
+      } else if (act.type === 'FLY_TO_REGION') {
+        setActiveTab('command-center');
+        setRegionMode(act.region === 'INDIA' ? 'india' : 'andhra_pradesh');
+        if (window.atlasFlyTo) {
+          if (act.region === 'INDIA') window.atlasFlyTo(21.0, 78.9, 3200000);
+          else window.atlasFlyTo(16.5, 80.6, 450000);
+        }
+        showActionToast(`⚡ Agent Action Executed: Zoomed 3D Globe to ${act.region === 'INDIA' ? 'All-India' : 'Andhra Pradesh Pilot'}`);
+      } else if (act.type === 'FLY_TO_DISTRICT') {
+        setActiveTab('command-center');
         setRegionMode('andhra_pradesh');
-        setVoiceDirective({ ...act, _ts: Date.now(), qsa: actions.some((a) => a.type === 'RUN_QSA') });
+        if (window.atlasFlyTo) window.atlasFlyTo(16.51, 82.0, 180000);
+        showActionToast(`⚡ Agent Action Executed: Zoomed 3D Globe to ${act.district}`);
+      } else if (act.type === 'SET_FLOOD_PARAMS' || act.type === 'SET_FLOOD_SLIDERS' || act.type === 'SET_FLOOD_SCENARIO') {
+        setRegionMode('andhra_pradesh');
+        setVoiceDirective({ ...act, _ts: Date.now(), qsa: actions.some((a) => a.type === 'RUN_QSA' || a.type === 'RUN_QSA_SOLVER') });
+        showActionToast(`⚡ Agent Action Executed: Flood sliders (${act.rainfall_multiplier}x rain, ${act.storm_surge_m}m surge)`);
+      } else if (act.type === 'TRIGGER_LIVE_SCAN' || act.type === 'TRIGGER_SCAN') {
+        triggerAutonomousScan().catch(() => {});
+        showActionToast('⚡ Agent Action Executed: Triggered live Open-Meteo weather scan');
       } else if (act.type === 'EXPORT_CAP_XML') {
         window.open(getReportCapXmlUrl(act.district || 'Konaseema'), '_blank');
+        showActionToast(`⚡ Agent Action Executed: Exported NDMA CAP-XML for ${act.district || 'Konaseema'}`);
       }
     }
+  };
+
+  useEffect(() => {
+    window.executeAtlasActions = executeAtlasActions;
+    return () => { delete window.executeAtlasActions; };
+  });
+
+  const handleVoiceActions = (res) => {
+    executeAtlasActions(res?.ui_actions || []);
   };
   const [systemOnline, setSystemOnline] = useState(false);
   const [demoMode, setDemoMode] = useState(true);
@@ -231,6 +266,13 @@ export default function App() {
             setActiveTab('forecast-intelligence');
           }}
         />
+      )}
+
+      {/* Visual Action Execution Toast */}
+      {actionToast && (
+        <div className="fixed top-20 right-6 z-50 px-4 py-2.5 rounded-xl bg-[#28191D] text-white text-xs font-mono font-bold shadow-xl border border-white/15">
+          {actionToast}
+        </div>
       )}
 
       {/* Global Floating Voice-to-Action Agent Bar */}

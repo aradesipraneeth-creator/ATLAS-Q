@@ -1,0 +1,17 @@
+{
+  "status": "ok",
+  "trained_at_utc": "2026-12-11T20:23:24.221988+00:00",
+  "source": "open_meteo_archive_api",
+  "events": [
+    "Cyclone Michaung",
+    "Cyclone Gulab",
+    "Godavari Floods"
+  ],
+  "total_samples": 216,
+  "val_samples": 32,
+  "metrics": {
+    "MAE_mm_hr": 7.4,
+    "RMSE_mm_hr": 8.69,
+    "CSI": 0.56
+  }
+}

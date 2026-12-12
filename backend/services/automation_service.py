@@ -9,7 +9,10 @@ auditable AutomatedAlertDraft records with provenance tags.
 
 from __future__ import annotations
 import asyncio
+import json
 import logging
+import os
+import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
@@ -149,13 +152,64 @@ async def run_autonomous_scan(
     }
 
 
+def _probe_owm_sync() -> Dict[str, Any]:
+    key = os.getenv("OPENWEATHER_API_KEY", "").strip()
+    if not key:
+        return {"status": "standby", "provenance": "STANDBY"}
+    try:
+        url = f"https://api.openweathermap.org/data/2.5/weather?lat=16.51&lon=82.00&appid={key}&units=metric"
+        req = urllib.request.Request(url, headers={"User-Agent": "ATLAS-Q/3.0"})
+        with urllib.request.urlopen(req, timeout=1.5) as resp:
+            if resp.status == 200:
+                data = json.loads(resp.read().decode("utf-8"))
+                return {
+                    "status": "active",
+                    "provenance": "REAL (OWM+Open-Meteo)",
+                    "pressure_hpa": data.get("main", {}).get("pressure"),
+                    "temp_c": data.get("main", {}).get("temp"),
+                }
+    except Exception:
+        pass
+    return {"status": "standby", "provenance": "OFFLINE_FALLBACK"}
+
+
+def _probe_nasa_firms_sync() -> Dict[str, Any]:
+    key = os.getenv("NASA_FIRMS_MAP_KEY", "").strip()
+    if not key:
+        return {"status": "standby", "provenance": "STANDBY", "detections": 0}
+    try:
+        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/VIIRS_SNPP_NRT/76.5,12.5,85.0,19.5/1"
+        req = urllib.request.Request(url, headers={"User-Agent": "ATLAS-Q/3.0"})
+        with urllib.request.urlopen(req, timeout=1.5) as resp:
+            if resp.status == 200:
+                lines = [ln for ln in resp.read().decode("utf-8", errors="ignore").splitlines() if ln.strip()]
+                return {
+                    "status": "active",
+                    "provenance": "REAL (NASA-VIIRS)",
+                    "detections": max(0, len(lines) - 1),
+                }
+    except Exception:
+        pass
+    return {"status": "standby", "provenance": "OFFLINE_FALLBACK", "detections": 0}
+
+
 def get_watcher_status() -> Dict[str, Any]:
+    owm_key = bool(os.getenv("OPENWEATHER_API_KEY", "").strip())
+    firms_key = bool(os.getenv("NASA_FIRMS_MAP_KEY", "").strip())
+    groq_key = bool(os.getenv("GROQ_API_KEY", "").strip())
     return {
         "active": _watcher_state.active,
         "interval_seconds": SCAN_INTERVAL_SECONDS,
         "last_scan_at": _watcher_state.last_scan_at,
         "scan_count": _watcher_state.scan_count,
         "last_telemetry_provenance": _watcher_state.last_telemetry_provenance,
+        "sensors": {
+            "open_meteo": "active",
+            "rainviewer": "active",
+            "openweather": "active" if owm_key else "standby",
+            "nasa_firms": "active" if firms_key else "standby",
+            "groq_llm": "active" if groq_key else "standby",
+        },
         "alert_drafts_count": len(_watcher_state.alert_drafts),
         "latest_draft": _watcher_state.alert_drafts[0].model_dump() if _watcher_state.alert_drafts else None,
         "recent_drafts": [d.model_dump() for d in _watcher_state.alert_drafts[:5]],

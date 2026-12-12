@@ -1,8 +1,11 @@
 import os
 import sys
 from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
@@ -72,6 +75,15 @@ app.include_router(disaster_router)
 app.include_router(intelligence_router)
 app.include_router(automation_router)
 app.include_router(agent_router)
+
+@app.post("/api/copilot/ask", tags=["AI & Simulation"])
+@app.post("/api/agent/query", tags=["AI & Simulation"])
+def copilot_ask_alias(payload: dict = Body(...)):
+    """Unified Data-Grounded Action Agent endpoint."""
+    from backend.services.copilot_service import answer_and_advise
+    q = payload.get("query") or payload.get("question") or ""
+    return answer_and_advise(query=q, state=payload)
+
 
 @app.get("/api/health", tags=["Health"])
 def health_check():

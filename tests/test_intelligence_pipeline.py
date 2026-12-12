@@ -126,6 +126,32 @@ class TestAtlasQIntelligencePipeline(unittest.TestCase):
         self.assertEqual(status_resp.status_code, 200)
         self.assertEqual(status_resp.json()["status"], "ok")
 
+    def test_imd_rag_and_copilot_ui_actions(self):
+        from backend.services.copilot_service import query_disaster_copilot, retrieve_imd_knowledge
+        rag = retrieve_imd_knowledge("What is IMD Red Alert rainfall threshold?", top_k=2)
+        self.assertTrue(len(rag["matches"]) >= 1)
+        self.assertIn("204.4", rag["matches"][0])
+
+        res = query_disaster_copilot("Zoom into Andhra Pradesh map and show river risk")
+        self.assertEqual(res["intent"], "map_zoom")
+        self.assertTrue(any(a["type"] == "FLY_TO_REGION" for a in res["ui_actions"]))
+        self.assertIn("spoken_summary", res)
+
+    def test_officer_in_the_loop_approval_and_sensors(self):
+        from fastapi.testclient import TestClient
+        from backend.main import app
+        from backend.services.copilot_service import query_disaster_copilot
+
+        res = query_disaster_copilot("Simulate 1.8x rain and optimize shelters in Kakinada", rainfall_multiplier=1.8, storm_surge_m=2.5)
+        self.assertIsNotNone(res.get("pending_approval"))
+        self.assertEqual(res["pending_approval"]["prompt"], "Shall I proceed?")
+        self.assertTrue(len(res["pending_approval"]["ui_actions_on_confirm"]) >= 1)
+
+        client = TestClient(app)
+        status_body = client.get("/api/automation/status").json()
+        self.assertIn("sensors", status_body["watcher"])
+        self.assertEqual(status_body["watcher"]["sensors"]["open_meteo"], "active")
+
 
 if __name__ == "__main__":
     unittest.main()

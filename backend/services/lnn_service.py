@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Dict, List, Any
 from datetime import datetime, timezone
 
+REAL_MODEL_ARTIFACT_PATH = Path(__file__).resolve().parent.parent / "models" / "lnn_cfc_real.json"
 MODEL_ARTIFACT_PATH = Path(__file__).resolve().parent.parent / "models" / "lnn_cfc_v1.json"
 ONNX_MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "lnn_cfc_v1.onnx"
 
@@ -27,7 +28,8 @@ def get_lnn_runtime_backend() -> str:
     return "pure_python_cfc"
 
 def load_lnn_artifact() -> Dict[str, Any]:
-    with open(MODEL_ARTIFACT_PATH, "r", encoding="utf-8") as f:
+    path = REAL_MODEL_ARTIFACT_PATH if REAL_MODEL_ARTIFACT_PATH.exists() else MODEL_ARTIFACT_PATH
+    with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 def sigmoid(x: float) -> float:

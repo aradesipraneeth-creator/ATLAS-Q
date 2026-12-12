@@ -3,9 +3,10 @@ import { Mic, MicOff, Volume2, VolumeX, Sparkles, Loader2, X, CheckCircle2 } fro
 import { sendVoiceCommand } from '../services/api';
 
 const VOICE_PRESETS = [
-  "Simulate 1.6x rain & 2.2m surge in Konaseema and optimize shelters",
-  "Zoom to Andhra Pradesh pilot and show river graph risk",
-  "Run autonomous weather scan and export NDMA CAP alert",
+  "Zoom into Andhra Pradesh map and show river risk",
+  "Simulate 1.8x rain and 2.5m surge in Kakinada & optimize shelters",
+  "What is IMD Red Alert rainfall threshold and how does LNN help?",
+  "Run live Open-Meteo weather scan and export CAP alert",
 ];
 
 export default function VoiceAgentBar({ onExecuteActions }) {
@@ -15,6 +16,8 @@ export default function VoiceAgentBar({ onExecuteActions }) {
   const [processing, setProcessing] = useState(false);
   const [lastResult, setLastResult] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(null);
+  const [authStatusMsg, setAuthStatusMsg] = useState(null);
   const recognitionRef = useRef(null);
 
   const speakText = (text) => {
@@ -29,15 +32,39 @@ export default function VoiceAgentBar({ onExecuteActions }) {
     }
   };
 
+  const handleApprove = () => {
+    if (!pendingApproval) return;
+    if (window.executeAtlasActions) {
+      window.executeAtlasActions(pendingApproval.ui_actions_on_confirm || []);
+    }
+    setAuthStatusMsg('✔ Authorized by Officer');
+    setPendingApproval(null);
+    speakText('Authorization confirmed. Executing dispatch protocol now.');
+    setTimeout(() => setAuthStatusMsg(null), 4000);
+  };
+
+  const handleCancelApproval = () => {
+    setPendingApproval(null);
+    setAuthStatusMsg('✖ Action Cancelled by Officer');
+    setTimeout(() => setAuthStatusMsg(null), 3000);
+  };
+
   const runCommand = async (text) => {
     const clean = (text || '').trim();
     if (!clean) return;
+    if (pendingApproval && /^(yes|proceed|yes,?\s*proceed|approve)$/i.test(clean)) {
+      handleApprove();
+      return;
+    }
     setTranscript(clean);
     setProcessing(true);
     try {
       const res = await sendVoiceCommand(clean);
       setLastResult(res);
       setDrawerOpen(true);
+      if (res.pending_approval) {
+        setPendingApproval(res.pending_approval);
+      }
       if (onExecuteActions) {
         onExecuteActions(res);
       }
@@ -45,8 +72,10 @@ export default function VoiceAgentBar({ onExecuteActions }) {
         speakText(res.spoken_summary);
       }
     } catch (err) {
-      setLastResult({ error: err.message || 'Voice command failed' });
+      const msg = 'Please be clear and try again — reconnecting to ATLAS-Q sensors...';
+      setLastResult({ error: msg });
       setDrawerOpen(true);
+      speakText(msg);
     } finally {
       setProcessing(false);
     }
@@ -86,7 +115,15 @@ export default function VoiceAgentBar({ onExecuteActions }) {
         runCommand(finalTxt.trim());
       }
     };
-    rec.onerror = () => setListening(false);
+    rec.onerror = (ev) => {
+      setListening(false);
+      if (ev?.error === 'no-speech' || ev?.error === 'aborted') {
+        const msg = "Please be clear — I didn't catch that. Please repeat your question.";
+        setLastResult({ error: msg });
+        setDrawerOpen(true);
+        speakText(msg);
+      }
+    };
     rec.onend = () => setListening(false);
 
     setListening(true);
@@ -95,6 +132,43 @@ export default function VoiceAgentBar({ onExecuteActions }) {
 
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[95vw] max-w-3xl space-y-2">
+      {/* Officer-in-the-Loop Authorization Card */}
+      {pendingApproval && (
+        <div className="rounded-2xl p-4 border-2 border-[#A51F52] shadow-2xl bg-[#28191D] text-white space-y-2.5 text-xs">
+          <div className="flex items-center justify-between font-mono font-bold text-[#F4E3E6]">
+            <span>🛡️ OFFICER AUTHORIZATION REQUIRED: {pendingApproval.title}</span>
+          </div>
+          <div className="space-y-1 text-[11px] leading-relaxed">
+            <div><span className="font-mono font-bold text-amber-300">SITUATION:</span> {pendingApproval.situation}</div>
+            <div><span className="font-mono font-bold text-emerald-300">RECOMMENDED SOLUTION:</span> {pendingApproval.solution}</div>
+            <div><span className="font-mono font-bold text-sky-300">REASON:</span> {pendingApproval.reason}</div>
+          </div>
+          <div className="flex items-center justify-between pt-1">
+            <span className="font-mono font-bold text-white">{pendingApproval.prompt}</span>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={handleApprove}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-mono font-bold transition"
+              >
+                ✅ Yes, Proceed
+              </button>
+              <button
+                onClick={handleCancelApproval}
+                className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono font-bold transition"
+              >
+                ✖ Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {authStatusMsg && (
+        <div className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-mono font-bold text-center shadow-lg">
+          {authStatusMsg}
+        </div>
+      )}
+
       {/* Expandable Agent Execution Trace Drawer */}
       {drawerOpen && lastResult && (
         <div className="glass-panel rounded-2xl p-4 border border-white/80 shadow-xl bg-white/95 backdrop-blur-md space-y-2.5 text-xs">
@@ -112,7 +186,7 @@ export default function VoiceAgentBar({ onExecuteActions }) {
             <div className="text-red-700 font-mono">{lastResult.error}</div>
           ) : (
             <>
-              <div className="text-[#28191D] font-medium">{lastResult.spoken_summary}</div>
+              <div className="text-[#28191D] font-medium whitespace-pre-line">{lastResult.answer || lastResult.reply || lastResult.message || lastResult.spoken_summary}</div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {lastResult.agent_trace?.map((t) => (
                   <div key={t.step} className="p-2 rounded-xl bg-[#FDF9F8] border border-[#EBDCD8] space-y-0.5">

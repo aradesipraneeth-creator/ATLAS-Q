@@ -207,9 +207,16 @@ async def execute_voice_command(transcript: str) -> Dict[str, Any]:
       3. Grounded briefing + <35-word spoken_summary + structured ui_actions
     """
     from backend.services.automation_service import run_autonomous_scan
+    from backend.services.copilot_service import run_agent_pipeline
 
     fallback_intent = _deterministic_parse_transcript(transcript)
     intent = _try_llm_intent_extraction(transcript, fallback_intent)
+    unified = run_agent_pipeline(
+        query=transcript,
+        district=intent.district,
+        rainfall_multiplier=intent.rainfall_multiplier,
+        storm_surge_m=intent.storm_surge_m,
+    )
 
     agent_trace: List[Dict[str, Any]] = []
     step_num = 1
@@ -339,10 +346,13 @@ async def execute_voice_command(transcript: str) -> Dict[str, Any]:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "transcript": transcript,
         "extracted_params": intent.model_dump(),
-        "ui_actions": ui_actions,
+        "ui_actions": unified.get("ui_actions") or ui_actions,
         "agent_trace": agent_trace,
-        "answer": answer,
-        "spoken_summary": spoken_summary,
+        "answer": unified.get("answer", answer),
+        "reply": unified.get("answer", answer),
+        "message": unified.get("answer", answer),
+        "spoken_summary": unified.get("spoken_summary", spoken_summary),
+        "pending_approval": unified.get("pending_approval"),
         "simulation_results": {
             "flood": flood_out,
             "qsa": qsa_out,

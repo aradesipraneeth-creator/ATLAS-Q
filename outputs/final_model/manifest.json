@@ -1,0 +1,14 @@
+{
+  "trained_at_utc": "2026-12-17T12:16:11Z",
+  "training_script": "scripts/18_atlasq_final_perfect_train.py",
+  "split_strategy": "storm_grouped_sid_85_15",
+  "models": {
+    "lnn": "outputs/final_model/cfc_lnn_final.pt",
+    "gnn": "outputs/final_model/gatv2_ap_final.pt",
+    "llm_lora": "outputs/final_model/atlasq_final_lora"
+  },
+  "val_wind_mae_kt": 3.13,
+  "val_pres_mae_hpa": 2.35,
+  "gnn_best_mse": 10.367,
+  "llm_eval_loss": 0.0899
+}

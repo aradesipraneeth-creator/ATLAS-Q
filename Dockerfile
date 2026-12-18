@@ -19,6 +19,7 @@ WORKDIR /app
 # Prevent Python from writing .pyc and enable unbuffered logging
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV WEB_CONCURRENCY=1
 ENV PORT=8000
 
 # Install dependencies
@@ -27,6 +28,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy backend source
 COPY backend/ ./backend
+
+# Copy trained neural checkpoints and graph metadata
+COPY outputs/final_model/ ./outputs/final_model
+COPY outputs/lnn_gnn/graph_meta.json ./outputs/lnn_gnn/graph_meta.json
 
 # Copy compiled frontend build into frontend/dist
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist

@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Body
+from fastapi import FastAPI, HTTPException, Body, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
@@ -31,6 +31,7 @@ from backend.routes.disaster import router as disaster_router
 from backend.routes.intelligence import router as intelligence_router
 from backend.routes.automation import router as automation_router
 from backend.routes.agent import router as agent_router
+from backend.agentic_routes import router as agentic_router
 from backend.services.automation_service import start_background_watcher, stop_background_watcher
 from backend.data.demo_data import get_current_iso, DEMO_DISCLAIMER
 
@@ -75,6 +76,7 @@ app.include_router(disaster_router)
 app.include_router(intelligence_router)
 app.include_router(automation_router)
 app.include_router(agent_router)
+app.include_router(agentic_router)
 
 @app.post("/api/copilot/ask", tags=["AI & Simulation"])
 @app.post("/api/agent/query", tags=["AI & Simulation"])
@@ -83,6 +85,12 @@ def copilot_ask_alias(payload: dict = Body(...)):
     from backend.services.copilot_service import answer_and_advise
     q = payload.get("query") or payload.get("question") or ""
     return answer_and_advise(query=q, state=payload)
+
+
+@app.head("/", include_in_schema=False)
+def head_root():
+    """Handle Render HEAD / startup probes cleanly without 405."""
+    return Response(status_code=200)
 
 
 @app.get("/api/health", tags=["Health"])

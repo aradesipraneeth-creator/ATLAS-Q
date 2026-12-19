@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATLAS-Q Phase-2 — Kakinada Multi-Hazard Intelligence</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="brand-wrap">
+      <div class="brand-mark" aria-hidden="true">AQ</div>
+      <div>
+        <div class="brand-title" data-i18n="appTitle">ATLAS-Q Phase-2</div>
+        <div class="brand-sub" data-i18n="appSub">Kakinada · 16.9891°N, 82.2475°E</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="lang-switch" role="group" aria-label="Language Switcher">
+        <button type="button" class="pill-btn lang-btn active" data-lang="en" aria-label="Switch to English">EN</button>
+        <button type="button" class="pill-btn lang-btn" data-lang="te" aria-label="Switch to Telugu">తెలుగు</button>
+        <button type="button" class="pill-btn lang-btn" data-lang="hi" aria-label="Switch to Hindi">हिन्दी</button>
+      </div>
+      <button type="button" id="btnVoiceAlert" class="pill-btn coral-outline" aria-label="Speak alert summary" data-i18n="btnSpeak">🔊 Speak</button>
+      <button type="button" id="btnBuzzer" class="pill-btn" aria-label="Test alert buzzer" data-i18n="btnBuzzer">🔔 Buzzer</button>
+      <button type="button" id="btnTour" class="pill-btn" aria-label="Replay onboarding tour" data-i18n="btnTour">? Tour</button>
+    </div>
+  </header>
+
+  <main class="container" role="main">
+    <!-- Auth / Session Bar -->
+    <section class="card auth-card" aria-label="Account and Access Control">
+      <div class="auth-row" id="authLoggedOut">
+        <div class="auth-intro">
+          <strong data-i18n="loginHeading">Officer Sign In</strong>
+          <span class="muted" data-i18n="loginHint">analyst_kkd / officer_kkd / admin_kkd</span>
+        </div>
+        <form id="loginForm" class="login-form">
+          <input id="loginUser" type="text" placeholder="Username" aria-label="Username" value="admin_kkd" required />
+          <input id="loginPass" type="password" placeholder="Password" aria-label="Password" value="Admin@123" required />
+          <button type="submit" class="btn-primary" data-i18n="btnLogin">Sign In</button>
+        </form>
+      </div>
+      <div class="auth-row hidden" id="authLoggedIn">
+        <div class="session-info">
+          <span class="status-dot ok" aria-hidden="true"></span>
+          <strong id="sessionUser">-</strong>
+          <span class="pill-dark" id="sessionRole">-</span>
+        </div>
+        <button type="button" id="btnLogout" class="pill-btn" data-i18n="btnLogout">Sign Out</button>
+      </div>
+      <div id="authMsg" class="inline-msg" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="ATLAS-Q Sections">
+      <button type="button" class="tab-btn active" role="tab" data-tab="r1" data-i18n="tabR1">R1 Nowcast</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="r2" data-i18n="tabR2">R2 Flood &amp; QUBO</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="r3" data-i18n="tabR3">R3 Wards &amp; Alerts</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="r4" data-i18n="tabR4">R4 Audit Log</button>
+    </nav>
+
+    <!-- KPI Strip with Vertical Dividers (Twisty style) -->
+    <section class="card kpi-strip" aria-label="Key Hazard Indicators">
+      <div class="kpi-item">
+        <div class="kpi-label" data-i18n="kpiPeakProb">Peak Storm Prob</div>
+        <div class="kpi-val" id="kpiPeakProb">--%</div>
+      </div>
+      <div class="kpi-divider" aria-hidden="true"></div>
+      <div class="kpi-item">
+        <div class="kpi-label" data-i18n="kpiRisk">Lightning Risk</div>
+        <div class="kpi-val" id="kpiRisk">--</div>
+      </div>
+      <div class="kpi-divider" aria-hidden="true"></div>
+      <div class="kpi-item">
+        <div class="kpi-label" data-i18n="kpiMaxDepth">Max Flood Depth</div>
+        <div class="kpi-val" id="kpiMaxDepth">-- m</div>
+      </div>
+      <div class="kpi-divider" aria-hidden="true"></div>
+      <div class="kpi-item">
+        <div class="kpi-label" data-i18n="kpiIou">Past-Event IoU</div>
+        <div class="kpi-val" id="kpiIou">--</div>
+      </div>
+    </section>
+
+    <!-- TAB R1: Nowcast -->
+    <section id="panel-r1" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2 data-i18n="r1Title">0–3h Thunderstorm &amp; Lightning Map</h2>
+            <button type="button" id="btnRefreshR1" class="btn-primary small" data-i18n="btnRefresh">Refresh</button>
+          </div>
+          <div class="meta-row">
+            <span class="pill-dark" id="r1Source">--</span>
+            <span class="pill-light" id="r1Latency">-- ms</span>
+            <span class="pill-light" id="r1Engine">--</span>
+          </div>
+          <div id="r1Map" class="map-box" aria-label="Kakinada Nowcast Leaflet Map"></div>
+          <p class="muted small-txt" data-i18n="r1MapHint">Tap any grid cell for CAPE, humidity, wind shear, and lightning risk.</p>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <h3 data-i18n="cellDetailTitle">Selected Cell Drivers</h3>
+            <div id="cellDetail" class="detail-grid">
+              <div class="detail-box"><span data-i18n="lblCell">Cell</span><strong id="cdId">--</strong></div>
+              <div class="detail-box"><span>CAPE</span><strong id="cdCape">--</strong></div>
+              <div class="detail-box"><span data-i18n="lblHumidity">Humidity</span><strong id="cdRh">--</strong></div>
+              <div class="detail-box"><span data-i18n="lblShear">Wind Shear</span><strong id="cdShear">--</strong></div>
+              <div class="detail-box"><span data-i18n="lblProb">Storm Prob</span><strong id="cdProb">--</strong></div>
+              <div class="detail-box"><span data-i18n="lblRisk">Risk Tier</span><strong id="cdRisk">--</strong></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 data-i18n="r1SkillTitle">Validation Skill Scores (POD / FAR / CSI)</h3>
+            <div class="skill-row">
+              <div class="skill-chip"><span>POD</span><strong id="skPod">--</strong></div>
+              <div class="skill-chip"><span>FAR</span><strong id="skFar">--</strong></div>
+              <div class="skill-chip"><span>CSI</span><strong id="skCsi">--</strong></div>
+            </div>
+            <div class="muted small-txt" id="skMatrix">--</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB R2: Flood & QUBO -->
+    <section id="panel-r2" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="r2Title">24h Kakinada Flood Simulation &amp; QUBO Optimizer</h2>
+          <span class="pill-dark" id="r2Runtime">-- ms</span>
+        </div>
+        <div class="controls-row">
+          <label for="rainRange" data-i18n="lblRain">Rainfall (24h, mm)</label>
+          <input id="rainRange" type="range" min="0" max="500" step="10" value="100" aria-label="Rainfall in millimeters" />
+          <input id="rainNumber" type="number" min="0" max="500" value="100" aria-label="Rainfall numeric input" class="num-input" />
+          <button type="button" id="btnSimulate" class="btn-primary" data-i18n="btnSimulate">Run Simulation</button>
+        </div>
+
+        <div class="grid-2 top-gap">
+          <div>
+            <h3 data-i18n="r2HeatmapTitle">Simulated Depth Grid (8×8 Summary)</h3>
+            <div id="floodHeatmap" class="heatmap-grid" aria-label="Simulated flood depth heatmap"></div>
+          </div>
+          <div>
+            <h3 data-i18n="r2CompareTitle">QUBO/SA vs Classical Greedy Baseline</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="colMethod">Method</th>
+                    <th data-i18n="colDepth">Max Depth</th>
+                    <th data-i18n="colArea">Area (km²)</th>
+                    <th data-i18n="colEnergy">Energy (kWh)</th>
+                    <th>IoU</th>
+                  </tr>
+                </thead>
+                <tbody id="r2CompareBody"></tbody>
+              </table>
+            </div>
+            <p class="accent-note" id="r2Reduction">--</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB R3: Wards & Alerts -->
+    <section id="panel-r3" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="r3Title">6 Kakinada Wards — 50 / 100 / 150 mm Scenarios</h2>
+          <div class="btn-row">
+            <button type="button" id="btnExportGeojson" class="pill-btn" data-i18n="btnGeojson">Export GeoJSON</button>
+            <button type="button" id="btnExportPdf" class="pill-btn coral-outline" data-i18n="btnPdf">Export PDF</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="colWard">Ward</th>
+                <th data-i18n="colPop">Population</th>
+                <th>50 mm</th>
+                <th>100 mm</th>
+                <th>150 mm</th>
+              </tr>
+            </thead>
+            <tbody id="r3WardsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2 top-gap">
+        <div class="card">
+          <h3 data-i18n="dispatchTitle">Officer Alert Dispatch (Sandbox)</h3>
+          <form id="dispatchForm" class="stack-form">
+            <select id="dispatchWard" aria-label="Select ward">
+              <option value="KKD-W1">KKD-W1 Port &amp; Fishing Harbour</option>
+              <option value="KKD-W2">KKD-W2 Jagannaickpur Lowland</option>
+              <option value="KKD-W3">KKD-W3 Suryaraopeta</option>
+              <option value="KKD-W4">KKD-W4 Ramaraopeta</option>
+              <option value="KKD-W5">KKD-W5 Sarpavaram</option>
+              <option value="KKD-W6">KKD-W6 Vakalapudi</option>
+            </select>
+            <input id="dispatchRain" type="number" min="0" max="500" value="150" aria-label="Dispatch rainfall mm" />
+            <input id="dispatchMsg" type="text" value="Move coastal boats to shelter and clear storm drains." aria-label="Alert message" />
+            <button type="submit" class="btn-primary" data-i18n="btnDispatch">Send Sandbox Alert</button>
+          </form>
+          <div id="dispatchResult" class="inline-msg" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="card">
+          <h3 data-i18n="subTitle">Alert Subscriptions</h3>
+          <form id="subForm" class="stack-form">
+            <select id="subWard" aria-label="Subscription ward">
+              <option value="KKD-W1">KKD-W1 Port &amp; Fishing Harbour</option>
+              <option value="KKD-W2">KKD-W2 Jagannaickpur Lowland</option>
+              <option value="KKD-W3">KKD-W3 Suryaraopeta</option>
+            </select>
+            <select id="subChannel" aria-label="Subscription channel">
+              <option value="in_app">In-App</option>
+              <option value="telegram">Telegram Sandbox</option>
+              <option value="sms_sandbox">SMS Sandbox</option>
+            </select>
+            <input id="subThreshold" type="number" min="25" max="500" value="100" aria-label="Alert threshold mm" />
+            <button type="submit" class="pill-btn coral-outline" data-i18n="btnSubscribe">Save Subscription</button>
+          </form>
+          <div id="subResult" class="inline-msg" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB R4: Admin Audit Log -->
+    <section id="panel-r4" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="r4Title">Admin Security &amp; Audit Trail</h2>
+          <button type="button" id="btnLoadAudit" class="btn-primary small" data-i18n="btnLoadAudit">Load Audit Log</button>
+        </div>
+        <div id="auditMsg" class="inline-msg" role="status" aria-live="polite"></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="colTime">UTC Time</th>
+                <th data-i18n="colActor">Actor</th>
+                <th data-i18n="colAction">Action</th>
+                <th data-i18n="colStatus">HTTP</th>
+                <th data-i18n="colDetail">Detail</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 5-Step Onboarding Modal -->
+  <div id="tourModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div class="modal-card">
+      <div class="pill-dark" id="tourStepBadge">1 / 5</div>
+      <h2 id="tourTitle">Welcome</h2>
+      <p id="tourBody"></p>
+      <div class="modal-actions">
+        <button type="button" id="tourSkip" class="pill-btn" data-i18n="btnSkip">Close</button>
+        <button type="button" id="tourNext" class="btn-primary" data-i18n="btnNext">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

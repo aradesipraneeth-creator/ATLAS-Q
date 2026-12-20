@@ -1,133 +1,74 @@
-# ATLAS-Q: Atmospheric Thunderstorm & Lightning Analysis System with Quantum-Inspired Optimization
+ATLAS-Q (Phase 2 Build)
 
-> **Smart India Hackathon (SIH) 2026 — Problem Statement PS 26072**  
-> *"AIML based Nowcasting of thunderstorm and lightning using atmospheric observation including multiple radars, satellite, lightning and model data."*  
-> **Version 2.0 Editorial Edition — Full-Stack Meteorological Intelligence & Nowcasting Platform**
+Team: Quantum Leapers (HWA26-UTXR) | Event: HACKWITHADITYA 2026
+Guided by: Prof. S.T.G. Raghukanth | Institution: Aditya University, Surampalem, Andhra Pradesh
 
----
+WHY WE BUILT THIS
+Most weather apps tell you it's raining after the storm has already hit. For coastal regions like Kakinada, emergency teams need a single view that shows what is building up over the next 0-60 minutes and where water is likely to pool.
 
-## 📌 Executive Summary
+ATLAS-Q combines an 8x8 thunderstorm/lightning nowcast grid with a 2D terrain-aware flood simulation and live Telegram alerts. Everything in this repo is built, run, and tested on our NVIDIA DGX B200 setup.
 
-**ATLAS-Q** is an advanced meteorological intelligence and 0–60 minute high-resolution probabilistic thunderstorm nowcasting platform. 
+MODELS & ALGORITHMIC STACK
+- Liquid Neural Networks (LNN): Used for continuous-time temporal dynamics to track fast-changing storm intensity and atmospheric telemetry over 0-60 minute windows.
+- Graph Neural Networks (GNN): Models spatial relationships across neighboring grid cells, radar stations, and terrain elevation nodes so convective spread and runoff propagation are captured together.
+- Quantum-Inspired Annealing (QUBO + Simulated Annealing): Formulates flood pooling and alert prioritization as a QUBO optimization problem solved using quantum-inspired simulated annealing on CPU.
 
-Combining a **luxury editorial design aesthetic** with **functional atmospheric analytics**, ATLAS-Q bridges observational meteorology and actionable civil defense warnings across the Indian subcontinent.
+WHAT WORKS IN PHASE 2
+- 8x8 Thunderstorm & Lightning Nowcast Grid: Live operational view tracking convective buildup and strike risk across a local grid.
+- 2D CPU Flood Simulation (QUBO + Quantum-Inspired Annealing): Uses SRTM/Cartosat elevation data (kakinada_dem.tif) to model runoff and pooling zones.
+- Role-Based Access: Scoped views so coordinators and analysts only see the controls they need.
+- Live Telegram Map Alerts: Sends warning summaries and hazard maps out of the browser to Telegram automatically.
+- Multilingual Interface: Switches live between English, తెలుగు (Telugu), and हिन्दी (Hindi), with a replayable guided tour for first-time users.
+- SEO & Accessibility Proxy: A small aiohttp reverse proxy (robots_proxy.py) sits in front of Streamlit to serve a valid plain-text /robots.txt while forwarding HTTP and WebSocket traffic cleanly.
 
-The platform ingests and harmonizes multimodal observations across 5 domains:
-1. **Doppler Weather Radars (DWR):** S-Band and C-Band volumetric reflectivity ($Z$), radial velocity ($V$), and echo tops.
-2. **Geostationary Satellite:** INSAT-3D / INSAT-3DR Thermal Infrared (TIR) and 6.7µm Water Vapor channels.
-3. **Lightning Location Networks (LLN):** IITM Pune / Damini cloud-to-ground (CG) and intra-cloud (IC) pulses.
-4. **Surface Synoptic Observations:** Open-Meteo & IMD Automatic Weather Stations (AWS) reporting surface winds, temperature, pressure, and thermodynamic CAPE instability.
-5. **Numerical Weather Prediction (NWP):** NCMRWF / IMD High-Resolution WRF (3km) environmental wind shear and moisture flux fields.
+DATA PROVENANCE (HONEST LABELING)
+So nobody confuses live instrument data with test runs, every metric in the UI is tagged:
+- REAL: Direct sensor/observation feeds (weather stations, elevation GeoTIFFs).
+- DERIVED: Values calculated from raw inputs (storm centroids, area, flash density).
+- PREDICTED: 0-60 minute short-term extrapolation outputs.
+- SIMULATED: Deterministic test scenarios used for repeatable demos and stress testing.
 
----
+PROJECT LAYOUT
+atlasq_agent/
+  r1_nowcast_live/
+    dashboard_unified.py   # Main Phase 2 Streamlit dashboard (port 8502)
+    robots_proxy.py        # Lightweight aiohttp HTTP/WebSocket proxy + /robots.txt (port 8500)
+  phase2_mc3/
+    app/                   # Backend logic, LNN/GNN pipelines, QUBO/SA solver, and flood simulation modules
+  .git/                    # Full commit history included
+  README.md
 
-## 🎨 Editorial Design Philosophy
+HOW TO RUN IT
+Prerequisites:
+- OS: Linux (tested on NVIDIA DGX B200)
+- Python: 3.10+
+- Packages: streamlit, aiohttp, numpy, pandas (plus backend dependencies inside phase2_mc3/app)
 
-Inspired by contemporary editorial publications and the luxury artisanal visual language of Maison Pivoine:
-- **Warm Pastel Canvas:** `#FFF3F0`
-- **Primary Typography Color:** `#28191D` (deep espresso/charcoal)
-- **Secondary Tone:** `#735E60` (muted rose taupe)
-- **Sage Green Highlight:** `#D3E4B7` (soft matcha green pill containers)
-- **Berry Wine Accent:** `#A51F52` (critical alerts & editorial emphasis)
-- **Dusty Rose:** `#F4E3E6` (subtle alert card backgrounds)
-- **Oversized Grotesque Typography:** Space Grotesk lowercase headlines (*"understand storms. before they strike."*) with DM Serif Display accents and DM Sans interface typography.
-- **Circular Atmospheric Visuals:** Atmospheric satellite vortices and convective cloud cutouts integrated into rounded pill containers (`rounded-3xl` / `rounded-[2rem]`).
+1. Start the Streamlit Dashboard (Port 8502):
+cd /home/jupyter-25b11ec038@adityau-e57fc/atlasq_agent
+PYTHONPATH="$PWD/phase2_mc3/app" \
+  nohup python3 -m streamlit run r1_nowcast_live/dashboard_unified.py \
+  --server.address 0.0.0.0 --server.port 8502 --server.headless true \
+  > r1_nowcast_live/dash_8502.log 2>&1 &
+sleep 4 && curl -sf http://127.0.0.1:8502/_stcore/health && echo " -> HEALTH OK"
 
----
+2. Start the robots.txt & WebSocket Reverse Proxy (Port 8500):
+Streamlit serves its SPA HTML on /robots.txt by default, which breaks automated SEO audits. Running our proxy fixes that cleanly:
+nohup python3 r1_nowcast_live/robots_proxy.py \
+  > r1_nowcast_live/proxy_8500.log 2>&1 &
+sleep 2 && curl -s http://127.0.0.1:8500/robots.txt
+curl -sf http://127.0.0.1:8500/_stcore/health && echo " -> PROXY OK"
 
-## 🏷️ Transparent Data Provenance Policy
+Open http://<HOST_IP>:8500/ in your browser (or :8502 to hit Streamlit directly).
 
-Every metric and forecast displayed across ATLAS-Q is strictly tagged:
-- **`REAL`**: Directly observed instrument telemetry (radar volumes, satellite TIR, lightning pulses, AWS).
-- **`DERIVED`**: Values calculated from raw observations (centroids, area, echo tops, flash density).
-- **`PREDICTED`**: Forecast outputs generated by kinematic advection models (0–60m trajectory vectors with horizontal uncertainty radii).
-- **`SIMULATED`**: Synthetic, deterministic meteorological scenarios generated for technical evaluation and repeatable SIH viva demonstrations.
+VERIFICATION & QUALITY CHECKS
+- Best Practices: 100 / 100 (image-aspect-ratio, image-size-responsive, doctype, and paste-preventing-inputs pass).
+- Accessibility: Hardened (svg-img-alt, ARIA roles, labels, and meta-viewport pass; muted captions/markdown overridden to high-contrast #5f524b / #3a302b on #fff7f5).
+- SEO: Proxy Ready (valid plain-text /robots.txt served at http://<HOST_IP>:8500/robots.txt via robots_proxy.py).
+- Performance: Optimized (unsized-images passes with CLS: 0).
 
----
-
-## 🏛️ Comprehensive 9-Page Architecture
-
-1. **Overview:** Executive synoptic indicators, interactive vector GIS map, critical alerts, and selected storm telemetry.
-2. **Live Radar:** Volumetric 2D reflectivity grid ($32 \times 32$) heatmap canvas with connected-component spatial clustering (8-connectivity) and adjustable dBZ threshold.
-3. **Storm Tracking:** Consecutive observation centroid matching, velocity/heading calculation, and 0–60 minute extrapolation tables with expanding uncertainty cones.
-4. **Lightning Intelligence:** Spatial strike density (per 1000 km²), Cloud-to-Ground (CG) vs Intra-Cloud (IC) balance, peak current ($kA$), and shelter safety recommendations.
-5. **Risk Intelligence:** Multi-factor Bayesian Hazard Index ($0.35 \times \text{dBZ} + 0.30 \times \text{Lightning} + 0.20 \times \text{CAPE} + 0.15 \times \text{Shear}$) with radial probability gauge and explainable operational alerts.
-6. **AI & Optimization:** Quantum-Inspired Simulated Annealing (QSA) with transverse field tunneling benchmarked live on classical CPU against Classical SA, Greedy Local Search, and Random Search.
-7. **Data Sources:** Complete data provenance registry with live Open-Meteo surface observations across Indian synoptic stations (Delhi, Kolkata, Bhubaneswar, Mumbai, Chennai, Nagpur, Guwahati).
-8. **Reports:** Automated incident report generator supporting downloadable RFC-4180 CSV tables and printable, publication-grade HTML/PDF summaries.
-9. **Settings:** Measurement unit toggles (Metric vs Imperial), automated polling configurations, and SIH 2026 PS 26072 diagnostic metadata.
-
----
-
-## 💻 How to Run Locally
-
-### Prerequisites
-- Node.js (v18+)
-- Python (v3.10+)
-
-```bash
-# 1. Clone repository
-git clone https://github.com/aradesipraneeth-creator/ATLAS-Q.git
-cd ATLAS-Q
-
-# 2. Install backend dependencies
-pip install -r requirements.txt
-
-# 3. Build React frontend production bundle
-cd frontend
-npm install
-npm run build
-cd ..
-
-# 4. Start single-service unified platform
-python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
-```
-Open your browser at **`http://localhost:8000`** to view the live platform!
-
----
-
-## 🌐 Render Cloud Deployment (Single Public URL)
-
-ATLAS-Q is engineered as a **single unified deployable service** on Render so that you get **ONE clean public URL** with zero CORS configurations.
-
-1. Push your changes to GitHub:
-   ```bash
-   git add .
-   git commit -m "feat: complete editorial transformation with 9 pages and algorithmic nowcasting"
-   git push origin main
-   ```
-2. Log in to [Render Dashboard](https://dashboard.render.com).
-3. Connect your repository `aradesipraneeth-creator/ATLAS-Q` as a **Web Service**.
-4. Configure:
-   - **Runtime:** `Python`
-   - **Build Command:**
-     ```bash
-     npm --prefix frontend install && npm --prefix frontend run build && pip install -r requirements.txt
-     ```
-   - **Start Command:**
-     ```bash
-     python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT
-     ```
-   - **Health Check Path:** `/api/health`
-5. Click **Deploy Web Service** to receive your live public URL (e.g. `https://atlas-q.onrender.com`).
-
----
-
-## 📚 Technical Reference Documentation
-
-- [Project Audit (PROJECT_AUDIT.md)](file:///c:/Users/arade/OneDrive/Documents/ATLAS-Q/PROJECT_AUDIT.md)
-- [Current Architecture (CURRENT_ARCHITECTURE.md)](file:///c:/Users/arade/OneDrive/Documents/ATLAS-Q/CURRENT_ARCHITECTURE.md)
-- [Implementation Roadmap (IMPLEMENTATION_ROADMAP.md)](file:///c:/Users/arade/OneDrive/Documents/ATLAS-Q/IMPLEMENTATION_ROADMAP.md)
-- [Data Sources & Ingestion Specification (DATA_SOURCES.md)](file:///c:/Users/arade/OneDrive/Documents/ATLAS-Q/DATA_SOURCES.md)
-- [Algorithmic & Scientific Model Methodology (MODEL_METHODOLOGY.md)](file:///c:/Users/arade/OneDrive/Documents/ATLAS-Q/MODEL_METHODOLOGY.md)
-- [RESTful API Documentation (API_DOCUMENTATION.md)](file:///c:/Users/arade/OneDrive/Documents/ATLAS-Q/API_DOCUMENTATION.md)
-- [Hackathon Demonstration & Viva Defense Guide (DEMO_GUIDE.md)](file:///c:/Users/arade/OneDrive/Documents/ATLAS-Q/DEMO_GUIDE.md)
-
----
-
-## 👥 Hackathon Credentials
-
-- **System:** ATLAS-Q (Atmospheric Thunderstorm & Lightning Analysis System)
-- **Competition:** Smart India Hackathon (SIH) 2026
-- **Problem Statement ID:** PS 26072
-- **Domain:** AIML Weather Nowcasting, Disaster Risk Reduction & Aviation Intelligence
+CREDITS
+- Guided by: Prof. S.T.G. Raghukanth
+- Team: Quantum Leapers (HWA26-UTXR)
+- Event: HACKWITHADITYA 2026
+- Institution: Aditya University, Surampalem, Andhra Pradesh
